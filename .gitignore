@@ -1,0 +1,10 @@
+node_modules/
+frontend/node_modules/
+.env
+.env.local
+artifacts/
+cache/
+typechain-types/
+frontend/dist/
+.DS_Store
+*.log

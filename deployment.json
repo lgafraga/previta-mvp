@@ -1,0 +1,8 @@
+{
+  "network": "Hedera Testnet",
+  "contractAddress": "0xF03ee687f065B25261764bBcff6b5E7223E826Fd",
+  "hcsTopicId": "0.0.8280571",
+  "nftTokenAddress": "0x0000000000000000000000000000000000000000",
+  "explorerUrl": "https://hashscan.io/testnet/contract/0xF03ee687f065B25261764bBcff6b5E7223E826Fd",
+  "topicUrl": "https://hashscan.io/testnet/topic/0.0.8280571"
+}

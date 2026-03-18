@@ -1,0 +1,33 @@
+{
+  "name": "previta-mvp",
+  "version": "0.1.0",
+  "description": "PreVita — Patient-owned tokenized EHR platform on Hedera Hashgraph",
+  "scripts": {
+    "compile": "npx hardhat compile",
+    "test": "npx hardhat test",
+    "deploy:testnet": "npx hardhat run scripts/deploy.js --network hederaTestnet",
+    "audit:start": "node scripts/hcs-audit.js",
+    "dev": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build"
+  },
+  "dependencies": {
+    "@hashgraph/sdk": "^2.51.0",
+    "dotenv": "^16.4.5",
+    "ethers": "^6.13.0"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.0"
+  },
+  "keywords": [
+    "hedera",
+    "ehr",
+    "health",
+    "nft",
+    "blockchain",
+    "lgpd",
+    "gdpr",
+    "patient-owned"
+  ],
+  "license": "MIT"
+}
