@@ -1,246 +1,456 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 
-const HEDERA_GREEN = "#00A86B";
-const HEDERA_DARK = "#0B1426";
-const ACCENT = "#6C5CE7";
-const WARM = "#E17055";
-const TEAL = "#00B894";
-const GOLD = "#FDCB6E";
-const SLATE = "#636E72";
+// ═══════════════════════════════════════════════════════════════════
+//  HEDERA CONFIG — your deployed contract
+// ═══════════════════════════════════════════════════════════════════
+const CONTRACT_ADDRESS = "0xF03ee687f065B25261764bBcff6b5E7223E826Fd";
+const HCS_TOPIC = "0.0.8280571";
+const CHAIN_ID_HEX = "0x128"; // 296
+const RPC = "https://testnet.hashio.io/api";
+const MIRROR = "https://testnet.mirrornode.hedera.com";
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const txId = () => `0.0.${3000000 + Math.floor(Math.random() * 999999)}@${Math.floor(Date.now() / 1000)}.${Math.floor(Math.random() * 999999999)}`;
-const shortAddr = (a) => `${a.slice(0, 6)}...${a.slice(-4)}`;
-
-// ─── Mock Data ──────────────────────────────────────────────────────────────
-const MOCK_RECORDS = [
-  { id: 0, type: "lab_result", label: "Hemograma completo", date: "2026-03-10", ipfs: "QmX7b...kR9f", status: "active" },
-  { id: 1, type: "prescription", label: "Prescrição — Losartana 50mg", date: "2026-02-28", ipfs: "QmY3a...pL2m", status: "active" },
-  { id: 2, type: "imaging", label: "Raio-X torácico AP", date: "2026-01-15", ipfs: "QmZ9c...wN5q", status: "active" },
+const ABI = [
+  "function mintEHR(string,string,string) returns (uint256)",
+  "function grantConsent(uint256,address,uint256,string) returns (uint256)",
+  "function revokeConsent(uint256)",
+  "function hasAccess(address,uint256) view returns (bool)",
+  "function listOnMarketplace(uint256,uint256,string) returns (uint256)",
+  "function purchaseData(uint256) payable",
+  "function records(uint256) view returns (uint256,address,string,string,string,uint256,bool)",
+  "function consents(uint256) view returns (address,uint256,uint256,uint256,string,bool)",
+  "function getPatientRecordIds(address) view returns (uint256[])",
+  "function getRecordConsentIds(uint256) view returns (uint256[])",
+  "function getGranteeConsentIds(address) view returns (uint256[])",
+  "function getStats() view returns (uint256,uint256,uint256,uint256,uint256)",
+  "event EHRMinted(uint256 indexed,address indexed,string,string,uint256)",
+  "event ConsentGranted(uint256 indexed,uint256 indexed,address indexed,string,uint256,uint256)",
+  "event ConsentRevoked(uint256 indexed,uint256 indexed,address indexed,uint256)",
 ];
 
-const MOCK_WALLETS = {
-  patient: "0x7a3B...F4e2",
-  doctor: "0x2cD1...8bA9",
-  researcher: "0x9eF5...1c73",
-  operator: "0x4dA8...6fE0",
+// ═══════════════════════════════════════════════════════════════════
+//  ETHERS — dynamic import for browser
+// ═══════════════════════════════════════════════════════════════════
+let ethersLib = null;
+const getEthers = async () => {
+  if (!ethersLib) {
+    ethersLib = await import("ethers");
+  }
+  return ethersLib;
 };
 
-const RECORD_ICONS = { lab_result: "🧪", prescription: "💊", imaging: "📷", consultation: "🩺" };
+// ═══════════════════════════════════════════════════════════════════
+//  DESIGN TOKENS — Medical Trust aesthetic
+// ═══════════════════════════════════════════════════════════════════
+const C = {
+  bg: "#F0F4F3",
+  card: "#FFFFFF",
+  cardAlt: "#F7FAF9",
+  dark: "#0D2B1F",
+  text: "#1B3A2D",
+  sub: "#5A7A6A",
+  muted: "#8FA89A",
+  border: "#D4E3DB",
+  borderLight: "#E8F0EC",
+  green: "#00875A",
+  greenLight: "#E3F5ED",
+  greenDark: "#005C3E",
+  teal: "#008B8B",
+  tealLight: "#E0F4F4",
+  purple: "#6847C0",
+  purpleLight: "#EDE7F9",
+  amber: "#B8860B",
+  amberLight: "#FFF4D6",
+  coral: "#C0392B",
+  coralLight: "#FCE8E6",
+  blue: "#1565C0",
+  blueLight: "#E3F0FC",
+};
 
-// ─── Styles ─────────────────────────────────────────────────────────────────
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const shortAddr = (a) => a ? `${a.slice(0, 6)}...${a.slice(-4)}` : "—";
+const fmtDate = (ts) => {
+  const d = typeof ts === "number" ? new Date(ts * 1000) : new Date(ts);
+  return d.toLocaleDateString("pt-BR");
+};
+
+// ═══════════════════════════════════════════════════════════════════
+//  STYLES
+// ═══════════════════════════════════════════════════════════════════
+const font = `'Instrument Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif`;
+const mono = `'JetBrains Mono', 'SF Mono', 'Fira Code', monospace`;
+
 const S = {
-  app: { fontFamily: "'DM Sans', 'Segoe UI', system-ui, sans-serif", maxWidth: 800, margin: "0 auto", padding: "0 12px" },
+  app: { fontFamily: font, background: C.bg, minHeight: "100vh", color: C.text },
+  inner: { maxWidth: 860, margin: "0 auto", padding: "0 20px 40px" },
+  
+  // Header
   header: {
-    display: "flex", alignItems: "center", justifyContent: "space-between",
-    padding: "16px 0", borderBottom: "1px solid rgba(128,128,128,0.15)", marginBottom: 20,
+    background: C.dark, padding: "0 20px", position: "sticky", top: 0, zIndex: 50,
   },
-  logo: { display: "flex", alignItems: "center", gap: 10 },
+  headerInner: {
+    maxWidth: 860, margin: "0 auto", display: "flex", alignItems: "center",
+    justifyContent: "space-between", height: 56,
+  },
+  logoRow: { display: "flex", alignItems: "center", gap: 10 },
   logoMark: {
-    width: 36, height: 36, borderRadius: 10,
-    background: `linear-gradient(135deg, ${HEDERA_GREEN}, ${ACCENT})`,
+    width: 32, height: 32, borderRadius: 8, background: C.green,
     display: "flex", alignItems: "center", justifyContent: "center",
-    color: "#fff", fontWeight: 700, fontSize: 16,
+    color: "#fff", fontWeight: 800, fontSize: 15, letterSpacing: -1,
   },
-  logoText: { fontSize: 20, fontWeight: 700, letterSpacing: -0.5 },
-  badge: {
-    fontSize: 11, padding: "3px 8px", borderRadius: 6, fontWeight: 600,
-    background: "rgba(0,168,107,0.12)", color: HEDERA_GREEN,
+  logoText: { color: "#fff", fontSize: 18, fontWeight: 700, letterSpacing: -0.3 },
+  walletBtn: {
+    padding: "7px 16px", borderRadius: 8, border: `1px solid rgba(255,255,255,0.15)`,
+    background: "rgba(255,255,255,0.06)", color: "#fff", fontSize: 13,
+    fontWeight: 500, cursor: "pointer", fontFamily: font, transition: "all 0.2s",
+    display: "flex", alignItems: "center", gap: 6,
   },
-  tabs: {
-    display: "flex", gap: 4, background: "rgba(128,128,128,0.07)",
-    borderRadius: 12, padding: 4, marginBottom: 20,
+  walletDot: (connected) => ({
+    width: 7, height: 7, borderRadius: "50%",
+    background: connected ? "#00E676" : C.amber,
+  }),
+  networkBadge: {
+    fontSize: 10, padding: "3px 8px", borderRadius: 5, fontWeight: 700,
+    background: "rgba(0,135,90,0.2)", color: "#4ADE80", letterSpacing: 0.5,
+    textTransform: "uppercase", marginLeft: 8,
+  },
+
+  // Tabs
+  tabBar: {
+    display: "flex", gap: 2, background: C.card, borderRadius: 12,
+    padding: 4, marginTop: 20, marginBottom: 20, border: `1px solid ${C.border}`,
   },
   tab: (active) => ({
-    flex: 1, padding: "10px 8px", borderRadius: 10, border: "none",
-    background: active ? "var(--color-background-primary, #fff)" : "transparent",
-    boxShadow: active ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-    cursor: "pointer", fontWeight: active ? 600 : 400, fontSize: 13,
-    color: active ? "var(--color-text-primary, #1a1a1a)" : "var(--color-text-secondary, #666)",
-    transition: "all 0.2s",
+    flex: 1, padding: "11px 6px", borderRadius: 10, border: "none",
+    background: active ? C.green : "transparent",
+    color: active ? "#fff" : C.sub, cursor: "pointer",
+    fontWeight: active ? 700 : 500, fontSize: 13, fontFamily: font,
+    transition: "all 0.25s ease", letterSpacing: -0.2,
   }),
+
+  // Cards
   card: {
-    background: "var(--color-background-primary, #fff)",
-    border: "0.5px solid var(--color-border-tertiary, rgba(0,0,0,0.1))",
-    borderRadius: 14, padding: "16px 20px", marginBottom: 12,
+    background: C.card, border: `1px solid ${C.border}`, borderRadius: 14,
+    padding: "18px 22px", marginBottom: 12, transition: "box-shadow 0.2s",
   },
-  statRow: { display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" },
-  stat: (color) => ({
-    flex: "1 1 120px", padding: "14px 16px", borderRadius: 12,
-    background: `${color}11`, borderLeft: `3px solid ${color}`,
-  }),
-  statNum: (color) => ({ fontSize: 24, fontWeight: 700, color, lineHeight: 1.2 }),
-  statLabel: { fontSize: 12, color: SLATE, marginTop: 2 },
-  recordRow: {
-    display: "flex", alignItems: "center", gap: 12, padding: "12px 0",
-    borderBottom: "0.5px solid rgba(128,128,128,0.1)",
+  cardHover: {
+    boxShadow: "0 2px 12px rgba(13,43,31,0.06)",
   },
-  icon: (bg) => ({
-    width: 38, height: 38, borderRadius: 10, background: bg,
-    display: "flex", alignItems: "center", justifyContent: "center", fontSize: 18, flexShrink: 0,
+
+  // Stats
+  statGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 10, marginBottom: 20 },
+  stat: (accent) => ({
+    padding: "16px 18px", borderRadius: 12, background: C.card,
+    border: `1px solid ${C.border}`, position: "relative", overflow: "hidden",
   }),
+  statAccent: (color) => ({
+    position: "absolute", top: 0, left: 0, width: 3, height: "100%",
+    background: color, borderRadius: "3px 0 0 3px",
+  }),
+  statVal: (color) => ({ fontSize: 26, fontWeight: 800, color, letterSpacing: -1, lineHeight: 1.1 }),
+  statLabel: { fontSize: 11, color: C.muted, marginTop: 3, fontWeight: 500, letterSpacing: 0.3, textTransform: "uppercase" },
+
+  // Buttons
   btn: (bg, color = "#fff") => ({
-    padding: "8px 16px", borderRadius: 9, border: "none",
-    background: bg, color, fontWeight: 600, fontSize: 13,
-    cursor: "pointer", transition: "opacity 0.2s", whiteSpace: "nowrap",
+    padding: "9px 18px", borderRadius: 9, border: "none",
+    background: bg, color, fontWeight: 700, fontSize: 13, fontFamily: font,
+    cursor: "pointer", transition: "all 0.2s", letterSpacing: -0.2,
+    display: "inline-flex", alignItems: "center", gap: 6,
+  }),
+  btnSm: (bg, color = "#fff") => ({
+    padding: "5px 12px", borderRadius: 7, border: "none",
+    background: bg, color, fontWeight: 600, fontSize: 11, fontFamily: font,
+    cursor: "pointer", transition: "all 0.15s",
   }),
   btnOutline: (color) => ({
-    padding: "7px 14px", borderRadius: 9,
-    border: `1.5px solid ${color}`, background: "transparent",
-    color, fontWeight: 600, fontSize: 13, cursor: "pointer",
+    padding: "8px 16px", borderRadius: 9, background: "transparent",
+    border: `1.5px solid ${color}`, color, fontWeight: 700, fontSize: 13,
+    fontFamily: font, cursor: "pointer", transition: "all 0.2s",
   }),
-  input: {
-    width: "100%", padding: "10px 14px", borderRadius: 10,
-    border: "1px solid rgba(128,128,128,0.2)", fontSize: 14,
-    background: "var(--color-background-secondary, #f8f8f8)",
-    color: "var(--color-text-primary, #1a1a1a)",
-    outline: "none", boxSizing: "border-box",
-  },
+
+  // Form elements
   select: {
-    padding: "10px 14px", borderRadius: 10,
-    border: "1px solid rgba(128,128,128,0.2)", fontSize: 14,
-    background: "var(--color-background-secondary, #f8f8f8)",
-    color: "var(--color-text-primary, #1a1a1a)", outline: "none",
+    padding: "8px 12px", borderRadius: 8, border: `1px solid ${C.border}`,
+    fontSize: 13, background: C.cardAlt, color: C.text, fontFamily: font,
+    fontWeight: 500, outline: "none",
   },
-  txHash: {
-    fontSize: 11, fontFamily: "monospace", padding: "4px 8px",
-    background: "rgba(108,92,231,0.08)", borderRadius: 6, color: ACCENT,
-    display: "inline-block", marginTop: 4,
+  input: {
+    padding: "9px 14px", borderRadius: 8, border: `1px solid ${C.border}`,
+    fontSize: 13, background: C.cardAlt, color: C.text, fontFamily: font,
+    width: "100%", boxSizing: "border-box", outline: "none",
   },
-  auditRow: {
-    display: "flex", gap: 12, padding: "10px 0",
-    borderBottom: "0.5px solid rgba(128,128,128,0.08)", fontSize: 13,
+
+  // Records
+  recIcon: (bg) => ({
+    width: 40, height: 40, borderRadius: 10, background: bg,
+    display: "flex", alignItems: "center", justifyContent: "center",
+    fontSize: 18, flexShrink: 0,
+  }),
+  recRow: { display: "flex", alignItems: "center", gap: 14, padding: "10px 0" },
+
+  // Tx hash badge
+  txBadge: {
+    display: "inline-flex", alignItems: "center", gap: 4,
+    fontSize: 10, fontFamily: mono, padding: "3px 8px",
+    borderRadius: 6, background: C.purpleLight, color: C.purple,
+    fontWeight: 600, marginTop: 4,
   },
+  txBadgeGreen: {
+    display: "inline-flex", alignItems: "center", gap: 4,
+    fontSize: 10, fontFamily: mono, padding: "3px 8px",
+    borderRadius: 6, background: C.greenLight, color: C.greenDark,
+    fontWeight: 600,
+  },
+
+  // Consent pill
+  consentPill: (active) => ({
+    display: "inline-flex", alignItems: "center", gap: 5,
+    padding: "3px 10px", borderRadius: 6, fontSize: 12, fontWeight: 600,
+    background: active ? C.tealLight : "#F0F0F0",
+    color: active ? C.teal : C.muted,
+  }),
+
+  // Audit
   auditDot: (color) => ({
     width: 8, height: 8, borderRadius: "50%", background: color,
-    marginTop: 5, flexShrink: 0,
+    flexShrink: 0, marginTop: 5,
   }),
+
+  // Toast
   toast: (show) => ({
-    position: "fixed", bottom: 20, left: "50%", transform: "translateX(-50%)",
-    padding: "12px 24px", borderRadius: 12,
-    background: HEDERA_DARK, color: "#fff", fontSize: 13, fontWeight: 500,
-    boxShadow: "0 8px 30px rgba(0,0,0,0.25)",
-    opacity: show ? 1 : 0, transition: "opacity 0.3s",
-    pointerEvents: "none", zIndex: 100, whiteSpace: "nowrap",
+    position: "fixed", bottom: 24, left: "50%", transform: `translateX(-50%) translateY(${show ? 0 : 20}px)`,
+    padding: "12px 24px", borderRadius: 12, background: C.dark, color: "#fff",
+    fontSize: 13, fontWeight: 600, fontFamily: font,
+    boxShadow: "0 12px 40px rgba(0,0,0,0.3)", opacity: show ? 1 : 0,
+    transition: "all 0.35s cubic-bezier(0.16,1,0.3,1)",
+    pointerEvents: "none", zIndex: 200, maxWidth: "90vw", textAlign: "center",
   }),
-  progress: (pct) => ({
-    height: 3, borderRadius: 2, background: `linear-gradient(90deg, ${HEDERA_GREEN} ${pct}%, rgba(128,128,128,0.1) ${pct}%)`,
-    marginTop: 8, transition: "background 0.4s",
-  }),
+
+  // Section title
+  section: { fontWeight: 700, fontSize: 15, color: C.text, letterSpacing: -0.3, marginBottom: 10 },
+  divider: { height: 1, background: C.borderLight, margin: "12px 0" },
 };
 
-// ─── Toast ──────────────────────────────────────────────────────────────────
+const ICONS = { lab_result: "🧪", prescription: "💊", imaging: "📷", consultation: "🩺" };
+
+// ═══════════════════════════════════════════════════════════════════
+//  HOOKS
+// ═══════════════════════════════════════════════════════════════════
 function useToast() {
   const [msg, setMsg] = useState("");
   const [show, setShow] = useState(false);
-  const fire = useCallback((m) => {
-    setMsg(m); setShow(true);
-    setTimeout(() => setShow(false), 2500);
-  }, []);
+  const fire = useCallback((m) => { setMsg(m); setShow(true); setTimeout(() => setShow(false), 3000); }, []);
   return { msg, show, fire };
 }
 
-// ─── Patient Tab ────────────────────────────────────────────────────────────
-function PatientView({ records, setRecords, consents, setConsents, audit, addAudit, toast }) {
+function useHedera() {
+  const [account, setAccount] = useState(null);
+  const [contract, setContract] = useState(null);
+  const [readContract, setReadContract] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  const connect = async () => {
+    if (!window.ethereum) throw new Error("Instale MetaMask para conectar");
+    setLoading(true);
+    try {
+      const ethers = await getEthers();
+      const accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+      
+      // Switch to Hedera Testnet
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: CHAIN_ID_HEX }] });
+      } catch (e) {
+        if (e.code === 4902) {
+          await window.ethereum.request({
+            method: "wallet_addEthereumChain",
+            params: [{
+              chainId: CHAIN_ID_HEX, chainName: "Hedera Testnet",
+              nativeCurrency: { name: "HBAR", symbol: "HBAR", decimals: 18 },
+              rpcUrls: [RPC], blockExplorerUrls: ["https://hashscan.io/testnet"],
+            }],
+          });
+        }
+      }
+
+      const provider = new ethers.BrowserProvider(window.ethereum);
+      const signer = await provider.getSigner();
+      const c = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+      const rc = new ethers.Contract(CONTRACT_ADDRESS, ABI, new ethers.JsonRpcProvider(RPC));
+
+      setAccount(accounts[0]);
+      setContract(c);
+      setReadContract(rc);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return { account, contract, readContract, connect, loading, connected: !!account };
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  MOCK DATA (fallback when wallet not connected)
+// ═══════════════════════════════════════════════════════════════════
+const MOCK_RECORDS = [
+  { id: 0, type: "lab_result", label: "Hemograma completo", date: "2026-03-10", ipfs: "QmX7b...kR9f", active: true },
+  { id: 1, type: "prescription", label: "Prescrição — Losartana 50mg", date: "2026-02-28", ipfs: "QmY3a...pL2m", active: true },
+  { id: 2, type: "imaging", label: "Raio-X torácico AP", date: "2026-01-15", ipfs: "QmZ9c...wN5q", active: true },
+];
+
+// ═══════════════════════════════════════════════════════════════════
+//  PATIENT VIEW
+// ═══════════════════════════════════════════════════════════════════
+function PatientView({ hedera, records, setRecords, consents, setConsents, audit, addAudit, toast }) {
   const [minting, setMinting] = useState(false);
   const [granting, setGranting] = useState(null);
-  const [grantee, setGrantee] = useState("doctor");
+  const [grantee, setGrantee] = useState("");
   const [scope, setScope] = useState("full");
   const [expiry, setExpiry] = useState("30");
 
   const handleMint = async () => {
     setMinting(true);
-    await sleep(1500);
-    const newRec = {
-      id: records.length, type: "lab_result",
-      label: `Novo registro #${records.length}`, date: new Date().toISOString().split("T")[0],
-      ipfs: `Qm${Math.random().toString(36).slice(2, 10)}...${Math.random().toString(36).slice(2, 6)}`,
-      status: "active",
-    };
-    setRecords((r) => [...r, newRec]);
-    addAudit({ action: "EHR_MINTED", actor: MOCK_WALLETS.patient, recordId: newRec.id, detail: newRec.label, tx: txId() });
-    toast.fire(`✅ NFT #${newRec.id} mintado no HTS — ${shortAddr(txId())}`);
+    try {
+      if (hedera.connected) {
+        const ethers = await getEthers();
+        const cid = `QmPreVita${Date.now().toString(36)}`;
+        const hash = `sha256:${Date.now().toString(16)}`;
+        const tx = await hedera.contract.mintEHR(cid, hash, "lab_result", { gasLimit: 500000 });
+        toast.fire("⏳ Transação enviada — aguardando confirmação...");
+        const receipt = await tx.wait();
+        const ids = await hedera.readContract.getPatientRecordIds(hedera.account);
+        const newId = Number(ids[ids.length - 1]);
+        const rec = await hedera.readContract.records(newId);
+        setRecords(prev => [...prev, {
+          id: newId, type: rec[4], label: `${rec[4]} #${newId}`,
+          date: fmtDate(Number(rec[5])), ipfs: rec[2], active: rec[6],
+        }]);
+        addAudit({ action: "EHR_MINTED", actor: hedera.account, recordId: newId, detail: `NFT #${newId} mintado`, tx: tx.hash, real: true });
+        toast.fire(`✅ NFT #${newId} mintado na Hedera Testnet!`);
+      } else {
+        await sleep(1200);
+        const newId = records.length;
+        setRecords(prev => [...prev, {
+          id: newId, type: "lab_result", label: `Registro #${newId}`,
+          date: fmtDate(Date.now()), ipfs: `Qm${Math.random().toString(36).slice(2, 10)}`, active: true,
+        }]);
+        addAudit({ action: "EHR_MINTED", actor: "mock", recordId: newId, detail: `Registro #${newId} (mock)`, tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
+        toast.fire(`✅ NFT #${newId} mintado (modo demonstração)`);
+      }
+    } catch (e) {
+      toast.fire(`❌ ${e.message?.slice(0, 80)}`);
+    }
     setMinting(false);
   };
 
   const handleGrant = async (recId) => {
-    const target = MOCK_WALLETS[grantee];
-    await sleep(800);
-    const c = { id: consents.length, recordId: recId, grantee: target, granteeName: grantee, scope, expiresAt: expiry === "0" ? "Sem expiração" : `${expiry} dias`, active: true };
-    setConsents((cs) => [...cs, c]);
-    addAudit({ action: "CONSENT_GRANTED", actor: MOCK_WALLETS.patient, recordId: recId, detail: `→ ${grantee} (${scope}, ${c.expiresAt})`, tx: txId() });
-    toast.fire(`🔓 Acesso concedido ao ${grantee} — scope: ${scope}`);
-    setGranting(null);
+    try {
+      if (hedera.connected && grantee.startsWith("0x")) {
+        const ethers = await getEthers();
+        const exp = expiry === "0" ? 0 : Math.floor(Date.now() / 1000) + Number(expiry) * 86400;
+        const tx = await hedera.contract.grantConsent(recId, grantee, exp, scope, { gasLimit: 300000 });
+        toast.fire("⏳ Concedendo acesso...");
+        await tx.wait();
+        const newConsent = { id: consents.length, recordId: recId, grantee, scope, expiresAt: expiry === "0" ? "Sem expiração" : `${expiry} dias`, active: true };
+        setConsents(prev => [...prev, newConsent]);
+        addAudit({ action: "CONSENT_GRANTED", actor: hedera.account, recordId: recId, detail: `→ ${shortAddr(grantee)} (${scope})`, tx: tx.hash, real: true });
+        toast.fire(`🔓 Acesso concedido! Tx confirmada`);
+      } else {
+        await sleep(600);
+        const target = grantee || "0x0000...mock";
+        setConsents(prev => [...prev, { id: consents.length, recordId: recId, grantee: target, scope, expiresAt: expiry === "0" ? "Sem expiração" : `${expiry} dias`, active: true }]);
+        addAudit({ action: "CONSENT_GRANTED", actor: "mock", recordId: recId, detail: `→ ${shortAddr(target)} (${scope})`, tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
+        toast.fire(`🔓 Acesso concedido (demonstração)`);
+      }
+      setGranting(null);
+    } catch (e) {
+      toast.fire(`❌ ${e.message?.slice(0, 80)}`);
+    }
   };
 
-  const handleRevoke = (consentId) => {
-    setConsents((cs) => cs.map((c) => c.id === consentId ? { ...c, active: false } : c));
-    const c = consents.find((c) => c.id === consentId);
-    addAudit({ action: "CONSENT_REVOKED", actor: MOCK_WALLETS.patient, recordId: c.recordId, detail: `✕ ${c.granteeName}`, tx: txId() });
-    toast.fire("🔒 Acesso revogado");
+  const handleRevoke = async (consentIdx) => {
+    try {
+      if (hedera.connected) {
+        const tx = await hedera.contract.revokeConsent(consentIdx, { gasLimit: 200000 });
+        toast.fire("⏳ Revogando...");
+        await tx.wait();
+        addAudit({ action: "CONSENT_REVOKED", actor: hedera.account, recordId: consents[consentIdx]?.recordId, detail: "Acesso revogado", tx: tx.hash, real: true });
+        toast.fire("🔒 Acesso revogado na blockchain!");
+      } else {
+        addAudit({ action: "CONSENT_REVOKED", actor: "mock", recordId: consents[consentIdx]?.recordId, detail: "Revogado (demo)", tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
+        toast.fire("🔒 Acesso revogado (demonstração)");
+      }
+      setConsents(prev => prev.map((c, i) => i === consentIdx ? { ...c, active: false } : c));
+    } catch (e) {
+      toast.fire(`❌ ${e.message?.slice(0, 80)}`);
+    }
   };
-
-  const activeConsents = consents.filter((c) => c.active).length;
-  const totalRecords = records.length;
 
   return (
     <div>
-      <div style={S.statRow}>
-        <div style={S.stat(ACCENT)}><div style={S.statNum(ACCENT)}>{totalRecords}</div><div style={S.statLabel}>Registros (NFTs)</div></div>
-        <div style={S.stat(TEAL)}><div style={S.statNum(TEAL)}>{activeConsents}</div><div style={S.statLabel}>Acessos ativos</div></div>
-        <div style={S.stat(GOLD)}><div style={S.statNum(GOLD)}>R$ 0</div><div style={S.statLabel}>Receita de dados</div></div>
+      <div style={S.statGrid}>
+        {[
+          [records.length, "Registros NFT", C.green],
+          [consents.filter(c => c.active).length, "Acessos ativos", C.teal],
+          ["R$ 0", "Receita dados", C.amber],
+        ].map(([val, label, color], i) => (
+          <div key={i} style={S.stat(color)}>
+            <div style={S.statAccent(color)} />
+            <div style={{ paddingLeft: 8 }}>
+              <div style={S.statVal(color)}>{val}</div>
+              <div style={S.statLabel}>{label}</div>
+            </div>
+          </div>
+        ))}
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-        <span style={{ fontWeight: 600, fontSize: 15 }}>Meus prontuários</span>
-        <button style={S.btn(HEDERA_GREEN)} onClick={handleMint} disabled={minting}>
-          {minting ? "⏳ Mintando NFT..." : "+ Novo registro"}
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <div style={S.section}>Meus prontuários</div>
+        <button style={S.btn(C.green)} onClick={handleMint} disabled={minting}>
+          {minting ? "⏳ Mintando..." : "＋ Novo registro"}
         </button>
       </div>
+
       {records.map((r) => (
         <div key={r.id} style={S.card}>
-          <div style={S.recordRow}>
-            <div style={S.icon(`${ACCENT}18`)}>{RECORD_ICONS[r.type] || "📄"}</div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{r.label}</div>
-              <div style={{ fontSize: 12, color: SLATE }}>{r.date} · IPFS: {r.ipfs}</div>
-              <div style={S.txHash}>NFT #{r.id} · HTS Token PVEHR</div>
+          <div style={S.recRow}>
+            <div style={S.recIcon(C.greenLight)}>{ICONS[r.type] || "📄"}</div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: -0.2 }}>{r.label}</div>
+              <div style={{ fontSize: 12, color: C.sub, marginTop: 2 }}>{r.date} · IPFS: {r.ipfs}</div>
+              <div style={S.txBadge}>NFT #{r.id} · PVEHR</div>
             </div>
-            <button style={S.btnOutline(TEAL)} onClick={() => setGranting(granting === r.id ? null : r.id)}>
-              {granting === r.id ? "Cancelar" : "🔓 Conceder acesso"}
+            <button style={S.btnOutline(C.teal)} onClick={() => setGranting(granting === r.id ? null : r.id)}>
+              {granting === r.id ? "Cancelar" : "🔓 Conceder"}
             </button>
           </div>
+
           {granting === r.id && (
-            <div style={{ padding: "12px 0 4px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <select style={S.select} value={grantee} onChange={(e) => setGrantee(e.target.value)}>
-                <option value="doctor">Médico</option>
-                <option value="operator">Operadora</option>
-                <option value="researcher">Pesquisador</option>
-              </select>
-              <select style={S.select} value={scope} onChange={(e) => setScope(e.target.value)}>
-                <option value="full">Acesso completo</option>
+            <div style={{ padding: "14px 0 4px", display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", borderTop: `1px solid ${C.borderLight}`, marginTop: 10 }}>
+              <input style={{ ...S.input, width: 180 }} placeholder="0x... endereço do médico" value={grantee} onChange={e => setGrantee(e.target.value)} />
+              <select style={S.select} value={scope} onChange={e => setScope(e.target.value)}>
+                <option value="full">Completo</option>
                 <option value="anonymized">Anonimizado</option>
-                <option value="partial">Parcial (6 meses)</option>
+                <option value="partial">Parcial (6m)</option>
               </select>
-              <select style={S.select} value={expiry} onChange={(e) => setExpiry(e.target.value)}>
+              <select style={S.select} value={expiry} onChange={e => setExpiry(e.target.value)}>
                 <option value="30">30 dias</option>
                 <option value="90">90 dias</option>
                 <option value="365">1 ano</option>
                 <option value="0">Sem expiração</option>
               </select>
-              <button style={S.btn(TEAL)} onClick={() => handleGrant(r.id)}>Confirmar</button>
+              <button style={S.btn(C.teal)} onClick={() => handleGrant(r.id)}>Confirmar</button>
             </div>
           )}
-          {consents.filter((c) => c.recordId === r.id).length > 0 && (
-            <div style={{ marginTop: 8 }}>
-              <div style={{ fontSize: 12, fontWeight: 600, color: SLATE, marginBottom: 4 }}>Acessos concedidos:</div>
-              {consents.filter((c) => c.recordId === r.id).map((c) => (
-                <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 0", fontSize: 13 }}>
-                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: c.active ? TEAL : "#ccc" }} />
-                  <span style={{ fontWeight: 500 }}>{c.granteeName}</span>
-                  <span style={{ color: SLATE }}>· {c.scope} · {c.expiresAt}</span>
+
+          {consents.filter(c => c.recordId === r.id).length > 0 && (
+            <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px solid ${C.borderLight}` }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 6 }}>Acessos</div>
+              {consents.filter(c => c.recordId === r.id).map((c, ci) => (
+                <div key={ci} style={{ display: "flex", alignItems: "center", gap: 8, padding: "5px 0", fontSize: 13 }}>
+                  <div style={S.consentPill(c.active)}>{c.active ? "●" : "○"} {shortAddr(c.grantee)}</div>
+                  <span style={{ color: C.sub, fontSize: 12 }}>{c.scope} · {c.expiresAt}</span>
                   <span style={{ flex: 1 }} />
-                  {c.active && <button style={{ ...S.btn(WARM), padding: "4px 10px", fontSize: 11 }} onClick={() => handleRevoke(c.id)}>Revogar</button>}
-                  {!c.active && <span style={{ fontSize: 11, color: "#ccc" }}>Revogado</span>}
+                  {c.active && <button style={S.btnSm(C.coral)} onClick={() => handleRevoke(ci)}>Revogar</button>}
+                  {!c.active && <span style={{ fontSize: 11, color: C.muted }}>Revogado</span>}
                 </div>
               ))}
             </div>
@@ -251,60 +461,56 @@ function PatientView({ records, setRecords, consents, setConsents, audit, addAud
   );
 }
 
-// ─── Doctor Tab ─────────────────────────────────────────────────────────────
-function DoctorView({ records, consents, addAudit, toast }) {
-  const activeConsents = consents.filter((c) => c.active && c.granteeName === "doctor");
+// ═══════════════════════════════════════════════════════════════════
+//  DOCTOR VIEW
+// ═══════════════════════════════════════════════════════════════════
+function DoctorView({ hedera, records, consents, addAudit, toast }) {
   const [viewing, setViewing] = useState(null);
-
-  const handleView = (consent) => {
-    setViewing(consent.recordId);
-    addAudit({ action: "RECORD_ACCESSED", actor: MOCK_WALLETS.doctor, recordId: consent.recordId, detail: `Médico visualizou (${consent.scope})`, tx: txId() });
-    toast.fire("📋 Acesso registrado no HCS — audit trail atualizado");
-  };
+  const active = consents.filter(c => c.active);
 
   return (
     <div>
-      <div style={S.statRow}>
-        <div style={S.stat(TEAL)}><div style={S.statNum(TEAL)}>{activeConsents.length}</div><div style={S.statLabel}>Prontuários acessíveis</div></div>
-        <div style={S.stat(ACCENT)}><div style={S.statNum(ACCENT)}>{viewing !== null ? 1 : 0}</div><div style={S.statLabel}>Em visualização</div></div>
+      <div style={S.statGrid}>
+        <div style={S.stat(C.teal)}><div style={S.statAccent(C.teal)} /><div style={{ paddingLeft: 8 }}><div style={S.statVal(C.teal)}>{active.length}</div><div style={S.statLabel}>Acessíveis</div></div></div>
+        <div style={S.stat(C.blue)}><div style={S.statAccent(C.blue)} /><div style={{ paddingLeft: 8 }}><div style={S.statVal(C.blue)}>{viewing !== null ? 1 : 0}</div><div style={S.statLabel}>Visualizando</div></div></div>
       </div>
-      <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 12 }}>Prontuários com acesso autorizado</div>
-      {activeConsents.length === 0 && (
-        <div style={{ ...S.card, textAlign: "center", color: SLATE, padding: 32 }}>
+
+      <div style={S.section}>Prontuários com acesso autorizado</div>
+      {active.length === 0 && (
+        <div style={{ ...S.card, textAlign: "center", color: C.muted, padding: 40 }}>
           Nenhum paciente concedeu acesso ainda.
-          <br /><span style={{ fontSize: 12 }}>Peça ao paciente para conceder acesso na aba "Paciente".</span>
+          <br /><span style={{ fontSize: 12 }}>Conceda acesso na aba Paciente primeiro.</span>
         </div>
       )}
-      {activeConsents.map((c) => {
-        const rec = records.find((r) => r.id === c.recordId);
+      {active.map((c, i) => {
+        const rec = records.find(r => r.id === c.recordId);
         if (!rec) return null;
         return (
-          <div key={c.id} style={S.card}>
-            <div style={S.recordRow}>
-              <div style={S.icon(`${TEAL}18`)}>{RECORD_ICONS[rec.type] || "📄"}</div>
+          <div key={i} style={S.card}>
+            <div style={S.recRow}>
+              <div style={S.recIcon(C.tealLight)}>{ICONS[rec.type] || "📄"}</div>
               <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{rec.label}</div>
-                <div style={{ fontSize: 12, color: SLATE }}>
-                  Paciente: {shortAddr(MOCK_WALLETS.patient)} · Scope: {c.scope} · Expira: {c.expiresAt}
-                </div>
+                <div style={{ fontWeight: 700, fontSize: 14 }}>{rec.label}</div>
+                <div style={{ fontSize: 12, color: C.sub }}>Paciente: {shortAddr(c.grantee)} · Scope: {c.scope}</div>
               </div>
-              <button style={S.btn(TEAL)} onClick={() => handleView(c)}>
-                {viewing === c.recordId ? "✅ Visualizando" : "👁 Acessar"}
+              <button style={S.btn(C.teal)} onClick={() => {
+                setViewing(viewing === c.recordId ? null : c.recordId);
+                addAudit({ action: "RECORD_ACCESSED", actor: "doctor", recordId: c.recordId, detail: `Visualizou (${c.scope})`, tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
+                toast.fire("📋 Acesso registrado no HCS");
+              }}>
+                {viewing === c.recordId ? "✓ Aberto" : "👁 Acessar"}
               </button>
             </div>
             {viewing === c.recordId && (
-              <div style={{ marginTop: 12, padding: 16, borderRadius: 10, background: "rgba(0,184,148,0.06)", border: `0.5px solid ${TEAL}33` }}>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8, color: TEAL }}>Dados do prontuário (descriptografados)</div>
-                <table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
-                  <tbody>
-                    <tr><td style={{ padding: "4px 0", color: SLATE }}>Tipo</td><td style={{ padding: "4px 0" }}>{rec.type}</td></tr>
-                    <tr><td style={{ padding: "4px 0", color: SLATE }}>Data</td><td style={{ padding: "4px 0" }}>{rec.date}</td></tr>
-                    <tr><td style={{ padding: "4px 0", color: SLATE }}>IPFS CID</td><td style={{ padding: "4px 0", fontFamily: "monospace", fontSize: 12 }}>{rec.ipfs}</td></tr>
-                    <tr><td style={{ padding: "4px 0", color: SLATE }}>NFT Serial</td><td style={{ padding: "4px 0" }}>#{rec.id}</td></tr>
-                    <tr><td style={{ padding: "4px 0", color: SLATE }}>Hash verificação</td><td style={{ padding: "4px 0", fontFamily: "monospace", fontSize: 11 }}>sha256:{Math.random().toString(36).slice(2, 18)}</td></tr>
-                  </tbody>
-                </table>
-                <div style={S.txHash}>Acesso logado no HCS Topic 0.0.5284719</div>
+              <div style={{ marginTop: 14, padding: 18, borderRadius: 10, background: C.tealLight, border: `1px solid ${C.teal}22` }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: C.teal, marginBottom: 10 }}>Dados do prontuário</div>
+                {[["Tipo", rec.type], ["Data", rec.date], ["IPFS CID", rec.ipfs], ["NFT Serial", `#${rec.id}`], ["Verificação", `sha256:${Math.random().toString(36).slice(2, 16)}`]].map(([k, v], j) => (
+                  <div key={j} style={{ display: "flex", padding: "4px 0", fontSize: 13 }}>
+                    <span style={{ width: 120, color: C.sub, flexShrink: 0 }}>{k}</span>
+                    <span style={{ fontFamily: k === "IPFS CID" || k === "Verificação" ? mono : font, fontSize: k === "Verificação" ? 11 : 13 }}>{v}</span>
+                  </div>
+                ))}
+                <div style={{ ...S.txBadgeGreen, marginTop: 8 }}>Acesso logado no HCS Topic {HCS_TOPIC}</div>
               </div>
             )}
           </div>
@@ -314,56 +520,58 @@ function DoctorView({ records, consents, addAudit, toast }) {
   );
 }
 
-// ─── Researcher Tab ─────────────────────────────────────────────────────────
-function ResearcherView({ records, addAudit, toast }) {
-  const [purchasing, setPurchasing] = useState(null);
-
+// ═══════════════════════════════════════════════════════════════════
+//  RESEARCHER VIEW
+// ═══════════════════════════════════════════════════════════════════
+function ResearcherView({ hedera, records, addAudit, toast }) {
+  const [buying, setBuying] = useState(null);
   const listings = records.map((r, i) => ({
     id: i, recordId: r.id, type: r.type, label: r.label,
-    price: (0.5 + Math.random() * 2).toFixed(2),
-    scope: "anonymized_full", purchases: Math.floor(Math.random() * 12),
+    price: (0.5 + Math.random() * 2).toFixed(2), scope: "anonymized_full",
+    purchases: Math.floor(Math.random() * 15),
   }));
 
-  const handlePurchase = async (listing) => {
-    setPurchasing(listing.id);
-    await sleep(1200);
-    addAudit({
-      action: "DATA_PURCHASED", actor: MOCK_WALLETS.researcher,
-      recordId: listing.recordId,
-      detail: `Dataset anonimizado — ${listing.price} HBAR (85% paciente, 15% plataforma)`,
-      tx: txId(),
-    });
-    toast.fire(`💰 Dataset comprado! ${listing.price} HBAR transferido ao paciente`);
-    setPurchasing(null);
+  const handleBuy = async (l) => {
+    setBuying(l.id);
+    try {
+      if (hedera.connected) {
+        const ethers = await getEthers();
+        const tx = await hedera.contract.purchaseData(l.id, { value: ethers.parseEther(l.price), gasLimit: 400000 });
+        toast.fire("⏳ Processando compra...");
+        await tx.wait();
+        addAudit({ action: "DATA_PURCHASED", actor: hedera.account, recordId: l.recordId, detail: `${l.price} HBAR (85% paciente)`, tx: tx.hash, real: true });
+        toast.fire(`💰 Compra confirmada! ${l.price} HBAR`);
+      } else {
+        await sleep(1000);
+        addAudit({ action: "DATA_PURCHASED", actor: "researcher", recordId: l.recordId, detail: `${l.price} HBAR (demo)`, tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
+        toast.fire(`💰 Dataset comprado! ${l.price} HBAR → paciente`);
+      }
+    } catch (e) { toast.fire(`❌ ${e.message?.slice(0, 80)}`); }
+    setBuying(null);
   };
 
   return (
     <div>
-      <div style={S.statRow}>
-        <div style={S.stat(GOLD)}><div style={S.statNum(GOLD)}>{listings.length}</div><div style={S.statLabel}>Datasets disponíveis</div></div>
-        <div style={S.stat(ACCENT)}><div style={S.statNum(ACCENT)}>LGPD</div><div style={S.statLabel}>Compliance garantido</div></div>
+      <div style={S.statGrid}>
+        <div style={S.stat(C.amber)}><div style={S.statAccent(C.amber)} /><div style={{ paddingLeft: 8 }}><div style={S.statVal(C.amber)}>{listings.length}</div><div style={S.statLabel}>Datasets</div></div></div>
+        <div style={S.stat(C.purple)}><div style={S.statAccent(C.purple)} /><div style={{ paddingLeft: 8 }}><div style={S.statVal(C.purple)}>LGPD</div><div style={S.statLabel}>Compliance</div></div></div>
       </div>
-      <div style={{ fontWeight: 600, fontSize: 15, marginBottom: 12 }}>Marketplace de dados anonimizados</div>
-      {listings.map((l) => (
+
+      <div style={S.section}>Marketplace de dados anonimizados</div>
+      {listings.map(l => (
         <div key={l.id} style={S.card}>
-          <div style={S.recordRow}>
-            <div style={S.icon(`${GOLD}22`)}>{RECORD_ICONS[l.type] || "📄"}</div>
+          <div style={S.recRow}>
+            <div style={S.recIcon(C.amberLight)}>{ICONS[l.type] || "📄"}</div>
             <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600, fontSize: 14 }}>{l.label}</div>
-              <div style={{ fontSize: 12, color: SLATE }}>
-                Anonimizado · {l.purchases} compras · Scope: {l.scope}
-              </div>
-              <div style={{ fontSize: 12, marginTop: 2 }}>
-                <span style={{ fontWeight: 700, color: HEDERA_GREEN }}>{l.price} HBAR</span>
-                <span style={{ color: SLATE }}> · 85% → paciente · 15% → plataforma</span>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>{l.label}</div>
+              <div style={{ fontSize: 12, color: C.sub }}>{l.purchases} compras · {l.scope}</div>
+              <div style={{ fontSize: 13, marginTop: 3 }}>
+                <span style={{ fontWeight: 800, color: C.green }}>{l.price} HBAR</span>
+                <span style={{ color: C.muted, fontSize: 11, marginLeft: 8 }}>85% → paciente · 15% → plataforma</span>
               </div>
             </div>
-            <button
-              style={S.btn(GOLD, HEDERA_DARK)}
-              onClick={() => handlePurchase(l)}
-              disabled={purchasing === l.id}
-            >
-              {purchasing === l.id ? "⏳ Processando..." : "🛒 Comprar"}
+            <button style={S.btn(C.amber, "#fff")} onClick={() => handleBuy(l)} disabled={buying === l.id}>
+              {buying === l.id ? "⏳..." : "Comprar"}
             </button>
           </div>
         </div>
@@ -372,48 +580,48 @@ function ResearcherView({ records, addAudit, toast }) {
   );
 }
 
-// ─── Audit Trail Tab ────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════
+//  AUDIT TRAIL VIEW
+// ═══════════════════════════════════════════════════════════════════
 function AuditView({ audit }) {
-  const colorMap = {
-    EHR_MINTED: ACCENT, CONSENT_GRANTED: TEAL, CONSENT_REVOKED: WARM,
-    RECORD_ACCESSED: "#0984E3", DATA_PURCHASED: GOLD, DATA_LISTED: HEDERA_GREEN,
-  };
-  const labelMap = {
-    EHR_MINTED: "Registro mintado", CONSENT_GRANTED: "Acesso concedido",
-    CONSENT_REVOKED: "Acesso revogado", RECORD_ACCESSED: "Prontuário acessado",
-    DATA_PURCHASED: "Dados comprados", DATA_LISTED: "Dados listados",
-  };
+  const colors = { EHR_MINTED: C.purple, CONSENT_GRANTED: C.teal, CONSENT_REVOKED: C.coral, RECORD_ACCESSED: C.blue, DATA_PURCHASED: C.amber };
+  const labels = { EHR_MINTED: "Mintado", CONSENT_GRANTED: "Acesso concedido", CONSENT_REVOKED: "Revogado", RECORD_ACCESSED: "Acessado", DATA_PURCHASED: "Comprado" };
 
   return (
     <div>
-      <div style={S.statRow}>
-        <div style={S.stat(HEDERA_GREEN)}><div style={S.statNum(HEDERA_GREEN)}>{audit.length}</div><div style={S.statLabel}>Eventos no HCS</div></div>
-        <div style={S.stat(ACCENT)}><div style={S.statNum(ACCENT)}>Imutável</div><div style={S.statLabel}>Audit trail</div></div>
+      <div style={S.statGrid}>
+        <div style={S.stat(C.green)}><div style={S.statAccent(C.green)} /><div style={{ paddingLeft: 8 }}><div style={S.statVal(C.green)}>{audit.length}</div><div style={S.statLabel}>Eventos HCS</div></div></div>
+        <div style={S.stat(C.purple)}><div style={S.statAccent(C.purple)} /><div style={{ paddingLeft: 8 }}><div style={S.statVal(C.purple)}>Imutável</div><div style={S.statLabel}>Audit Trail</div></div></div>
       </div>
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
-        <span style={{ fontWeight: 600, fontSize: 15 }}>HCS Topic — Audit trail</span>
-        <span style={{ fontSize: 12, color: SLATE, fontFamily: "monospace" }}>Topic 0.0.5284719</span>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
+        <div style={S.section}>HCS Topic — Audit Trail</div>
+        <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer"
+          style={{ fontSize: 11, fontFamily: mono, color: C.green, textDecoration: "none" }}>{HCS_TOPIC} ↗</a>
       </div>
+
       <div style={S.card}>
-        {audit.length === 0 && <div style={{ textAlign: "center", color: SLATE, padding: 20, fontSize: 13 }}>Nenhum evento ainda. Interaja nas outras abas para gerar eventos.</div>}
+        {audit.length === 0 && <div style={{ textAlign: "center", color: C.muted, padding: 30, fontSize: 13 }}>Nenhum evento. Interaja nas outras abas.</div>}
         {[...audit].reverse().map((a, i) => (
-          <div key={i} style={S.auditRow}>
-            <div style={S.auditDot(colorMap[a.action] || SLATE)} />
-            <div style={{ flex: 1 }}>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div key={i} style={{ display: "flex", gap: 12, padding: "11px 0", borderBottom: i < audit.length - 1 ? `1px solid ${C.borderLight}` : "none" }}>
+            <div style={S.auditDot(colors[a.action] || C.muted)} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                 <span style={{
-                  fontSize: 11, padding: "2px 8px", borderRadius: 5, fontWeight: 600,
-                  background: `${colorMap[a.action] || SLATE}18`, color: colorMap[a.action] || SLATE,
-                }}>{labelMap[a.action] || a.action}</span>
-                <span style={{ fontSize: 12, color: SLATE }}>Record #{a.recordId}</span>
-                <span style={{ fontSize: 11, color: SLATE }}>· {a.time}</span>
+                  fontSize: 11, padding: "2px 8px", borderRadius: 5, fontWeight: 700,
+                  background: `${colors[a.action] || C.muted}18`, color: colors[a.action] || C.muted,
+                }}>{labels[a.action] || a.action}</span>
+                <span style={{ fontSize: 12, color: C.sub }}>Record #{a.recordId}</span>
+                {a.real && <span style={{ fontSize: 9, padding: "1px 5px", borderRadius: 3, background: C.greenLight, color: C.green, fontWeight: 700 }}>ON-CHAIN</span>}
+                <span style={{ fontSize: 11, color: C.muted }}>{a.time}</span>
               </div>
-              <div style={{ fontSize: 12, marginTop: 2 }}>
-                <span style={{ color: SLATE }}>Actor: </span>
-                <span style={{ fontFamily: "monospace", fontSize: 11 }}>{a.actor}</span>
-                <span style={{ color: SLATE }}> · </span>{a.detail}
-              </div>
-              <div style={S.txHash}>HCS Seq #{audit.length - i} · Tx: {a.tx}</div>
+              <div style={{ fontSize: 12, color: C.sub, marginTop: 3 }}>{a.detail}</div>
+              {a.tx && (
+                <div style={a.real ? S.txBadgeGreen : S.txBadge}>
+                  {a.real ? "Tx: " : "Mock: "}{a.tx.slice(0, 22)}...
+                  {a.real && <a href={`https://hashscan.io/testnet/transaction/${a.tx}`} target="_blank" rel="noopener noreferrer" style={{ color: "inherit", marginLeft: 4 }}>↗</a>}
+                </div>
+              )}
             </div>
           </div>
         ))}
@@ -422,60 +630,101 @@ function AuditView({ audit }) {
   );
 }
 
-// ─── Main App ───────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════
+//  MAIN APP
+// ═══════════════════════════════════════════════════════════════════
 export default function PreVitaMVP() {
   const [tab, setTab] = useState(0);
   const [records, setRecords] = useState(MOCK_RECORDS);
   const [consents, setConsents] = useState([]);
   const [audit, setAudit] = useState([]);
   const toast = useToast();
+  const hedera = useHedera();
 
   const addAudit = useCallback((entry) => {
-    setAudit((a) => [...a, { ...entry, time: new Date().toLocaleTimeString("pt-BR") }]);
+    setAudit(a => [...a, { ...entry, time: new Date().toLocaleTimeString("pt-BR") }]);
   }, []);
 
-  const tabs = [
-    { label: "🏥 Paciente", desc: "Mint & consent" },
-    { label: "👨‍⚕️ Médico", desc: "View records" },
-    { label: "🔬 Pesquisador", desc: "Marketplace" },
-    { label: "📋 Audit Trail", desc: "HCS logs" },
-  ];
+  const handleConnect = async () => {
+    try {
+      await hedera.connect();
+      toast.fire(`✅ Conectado: ${shortAddr(hedera.account)}`);
+      // Load real records
+      try {
+        const ids = await hedera.readContract.getPatientRecordIds(hedera.account);
+        if (ids.length > 0) {
+          const realRecords = [];
+          for (const id of ids) {
+            const r = await hedera.readContract.records(id);
+            realRecords.push({ id: Number(r[0]), type: r[4], label: `${r[4]} #${Number(r[0])}`, date: fmtDate(Number(r[5])), ipfs: r[2], active: r[6] });
+          }
+          setRecords(realRecords);
+        }
+      } catch (e) { /* keep mock records */ }
+    } catch (e) {
+      toast.fire(`❌ ${e.message}`);
+    }
+  };
+
+  const tabs = ["Paciente", "Médico", "Pesquisador", "Audit Trail"];
 
   return (
     <div style={S.app}>
+      <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+
+      {/* Header */}
       <div style={S.header}>
-        <div style={S.logo}>
-          <div style={S.logoMark}>P</div>
-          <div>
-            <div style={S.logoText}>PreVita</div>
-            <div style={{ fontSize: 11, color: SLATE, marginTop: -2 }}>Patient-owned EHR on Hedera</div>
+        <div style={S.headerInner}>
+          <div style={S.logoRow}>
+            <div style={S.logoMark}>P</div>
+            <span style={S.logoText}>PreVita</span>
+            <span style={S.networkBadge}>Testnet</span>
           </div>
-        </div>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <span style={S.badge}>Hedera Testnet</span>
-          <span style={{ fontSize: 12, fontFamily: "monospace", color: SLATE }}>
-            {MOCK_WALLETS[tab === 0 ? "patient" : tab === 1 ? "doctor" : tab === 2 ? "researcher" : "patient"]}
-          </span>
+          <button style={S.walletBtn} onClick={handleConnect} disabled={hedera.loading}>
+            <div style={S.walletDot(hedera.connected)} />
+            {hedera.loading ? "Conectando..." : hedera.connected ? shortAddr(hedera.account) : "Conectar wallet"}
+          </button>
         </div>
       </div>
 
-      <div style={S.tabs}>
-        {tabs.map((t, i) => (
-          <button key={i} style={S.tab(tab === i)} onClick={() => setTab(i)}>{t.label}</button>
-        ))}
-      </div>
+      <div style={S.inner}>
+        {/* Connection status */}
+        {!hedera.connected && (
+          <div style={{ background: C.amberLight, border: `1px solid ${C.amber}33`, borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 16 }}>⚡</span>
+            <span><strong>Modo demonstração</strong> — Conecte MetaMask para transações reais na Hedera Testnet</span>
+          </div>
+        )}
+        {hedera.connected && (
+          <div style={{ background: C.greenLight, border: `1px solid ${C.green}33`, borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.greenDark, display: "flex", alignItems: "center", gap: 8 }}>
+            <span style={{ fontSize: 16 }}>🔗</span>
+            <span><strong>Conectado à Hedera Testnet</strong> — Transações reais no contrato {shortAddr(CONTRACT_ADDRESS)}</span>
+          </div>
+        )}
 
-      {tab === 0 && <PatientView records={records} setRecords={setRecords} consents={consents} setConsents={setConsents} audit={audit} addAudit={addAudit} toast={toast} />}
-      {tab === 1 && <DoctorView records={records} consents={consents} addAudit={addAudit} toast={toast} />}
-      {tab === 2 && <ResearcherView records={records} addAudit={addAudit} toast={toast} />}
-      {tab === 3 && <AuditView audit={audit} />}
-
-      <div style={{ marginTop: 24, padding: "16px 0", borderTop: "0.5px solid rgba(128,128,128,0.1)", textAlign: "center" }}>
-        <div style={{ fontSize: 11, color: SLATE }}>
-          PreVita MVP · Open Track · Hedera Hello Future Apex Hackathon 2026
+        {/* Tabs */}
+        <div style={S.tabBar}>
+          {tabs.map((t, i) => (
+            <button key={i} style={S.tab(tab === i)} onClick={() => setTab(i)}>{t}</button>
+          ))}
         </div>
-        <div style={{ fontSize: 11, color: SLATE, marginTop: 2 }}>
-          HTS (NFT tokens) + Smart Contracts (consent) + HCS (audit trail) · LGPD/GDPR compliant
+
+        {/* Views */}
+        {tab === 0 && <PatientView hedera={hedera} records={records} setRecords={setRecords} consents={consents} setConsents={setConsents} audit={audit} addAudit={addAudit} toast={toast} />}
+        {tab === 1 && <DoctorView hedera={hedera} records={records} consents={consents} addAudit={addAudit} toast={toast} />}
+        {tab === 2 && <ResearcherView hedera={hedera} records={records} addAudit={addAudit} toast={toast} />}
+        {tab === 3 && <AuditView audit={audit} />}
+
+        {/* Footer */}
+        <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${C.border}`, textAlign: "center" }}>
+          <div style={{ fontSize: 11, color: C.muted }}>PreVita MVP · Open Track · Hedera Hello Future Apex Hackathon 2026</div>
+          <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
+            <a href={`https://hashscan.io/testnet/contract/${CONTRACT_ADDRESS}`} target="_blank" rel="noopener noreferrer" style={{ color: C.green, textDecoration: "none" }}>Contract ↗</a>
+            <span style={{ margin: "0 8px" }}>·</span>
+            <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer" style={{ color: C.green, textDecoration: "none" }}>HCS Topic ↗</a>
+            <span style={{ margin: "0 8px" }}>·</span>
+            <span>HTS + Smart Contracts + HCS</span>
+          </div>
         </div>
       </div>
 
