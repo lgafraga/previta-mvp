@@ -712,8 +712,8 @@ function AuditView({ audit }) {
 // ═══════════════════════════════════════════════════════════════════
 export default function PreVitaMVP() {
   const [tab, setTab] = useState(0);
-  const [showSplash, setShowSplash] = useState(true);
-    const [records, setRecords] = useState(MOCK_RECORDS);
+  const [showVideo, setShowVideo] = useState(true);
+      const [records, setRecords] = useState(MOCK_RECORDS);
   const [consents, setConsents] = useState([]);
   const [audit, setAudit] = useState([]);
   const toast = useToast();
@@ -747,26 +747,106 @@ export default function PreVitaMVP() {
   const tabs = ["Paciente", "Médico", "Pesquisador", "Audit Trail"];
 
   
-    if (showSplash) {
+    if (!hedera.connected) {
       return (
         <div style={{
-          position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh",
-          background: "#0F172A", display: "flex", alignItems: "center", justifyContent: "center",
-          zIndex: 9999, cursor: "pointer",
-        }} onClick={() => setShowSplash(false)}>
-          <video
-            autoPlay muted playsInline
-            onEnded={() => setShowSplash(false)}
-            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
-          >
-            <source src="/Videoabertura.mp4" type="video/mp4" />
-          </video>
-          <div style={{
-            position: "absolute", bottom: 40, color: "#64748B",
-            fontSize: 13, fontFamily: font, letterSpacing: 0.5,
-          }}>
-            Toque para pular
-          </div>
+          minHeight: "100vh", background: "#0F172A",
+          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+          fontFamily: font, padding: 20, position: "relative", overflow: "hidden",
+        }}>
+          {/* Phase 1: Video plays first, then fades to landing */}
+          {showVideo ? (
+            <>
+            <video
+              autoPlay muted playsInline
+              onClick={() => setShowVideo(false)}
+              onEnded={() => setShowVideo(false)}
+              style={{ width: "100vw", height: "100vh", objectFit: "contain", background: "#0F172A", cursor: "pointer" }}
+            >
+              <source src="/Videoabertura.mp4" type="video/mp4" />
+            </video>
+            <div onClick={() => setShowVideo(false)} style={{
+              position: "absolute", bottom: 40, left: "50%", transform: "translateX(-50%)",
+              color: "#64748B", fontSize: 13, fontFamily: "'Inter', sans-serif",
+              cursor: "pointer", padding: "8px 20px", borderRadius: 8,
+              background: "rgba(255,255,255,0.05)", letterSpacing: 0.5,
+            }}>
+              Toque para pular
+            </div>
+            </>
+          ) : (
+            <>
+              {/* Background: video looping with transparency */}
+              <video
+                autoPlay muted playsInline loop
+                style={{
+                  position: "absolute", top: 0, left: 0, width: "100%", height: "100%",
+                  objectFit: "cover", opacity: 0.06, pointerEvents: "none",
+                }}
+              >
+                <source src="/Videoabertura.mp4" type="video/mp4" />
+              </video>
+
+              {/* Content */}
+              <div style={{
+                position: "relative", zIndex: 1, textAlign: "center", maxWidth: 500,
+                animation: "fadeIn 1s ease",
+              }}>
+                <style>{"@keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }"}</style>
+                
+                <img src="/logo.jpg" alt="PreVita" style={{
+                  width: 220, height: 220, objectFit: "contain",
+                  marginBottom: 28,
+                  filter: "drop-shadow(0 0 40px rgba(34,197,94,0.2))",
+                }} />
+
+                <p style={{
+                  fontSize: 15, color: "#94A3B8", margin: "0 0 6px", lineHeight: 1.6,
+                  letterSpacing: 0.3,
+                }}>
+                  Prontuário eletrônico tokenizado
+                </p>
+                <p style={{
+                  fontSize: 15, color: "#94A3B8", margin: "0 0 36px", lineHeight: 1.6,
+                  letterSpacing: 0.3,
+                }}>
+                  100% controlado pelo paciente
+                </p>
+
+                <button
+                  onClick={handleConnect}
+                  disabled={hedera.loading}
+                  style={{
+                    padding: "15px 40px", borderRadius: 14, border: "none",
+                    background: "linear-gradient(135deg, #22C55E, #34D399)",
+                    color: "#052E16", fontSize: 16, fontWeight: 700, fontFamily: font,
+                    cursor: "pointer", letterSpacing: -0.3,
+                    boxShadow: "0 4px 30px rgba(34,197,94,0.3)",
+                    transition: "all 0.3s ease",
+                    display: "inline-flex", alignItems: "center", gap: 10,
+                  }}
+                  onMouseOver={e => e.currentTarget.style.transform = "translateY(-2px)"}
+                  onMouseOut={e => e.currentTarget.style.transform = "translateY(0)"}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="2" y="6" width="20" height="12" rx="3"/>
+                    <path d="M16 12h.01"/>
+                  </svg>
+                  {hedera.loading ? "Conectando..." : "Conectar Wallet"}
+                </button>
+
+                <div style={{ marginTop: 24, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 11, color: "#64748B", padding: "4px 12px", borderRadius: 6, background: "#1E293B", border: "1px solid #334155" }}>HTS</span>
+                  <span style={{ fontSize: 11, color: "#64748B", padding: "4px 12px", borderRadius: 6, background: "#1E293B", border: "1px solid #334155" }}>Smart Contracts</span>
+                  <span style={{ fontSize: 11, color: "#64748B", padding: "4px 12px", borderRadius: 6, background: "#1E293B", border: "1px solid #334155" }}>HCS</span>
+                </div>
+
+                <p style={{ fontSize: 11, color: "#475569", marginTop: 28 }}>
+                  Hedera Hello Future Apex Hackathon 2026 — Open Track
+                </p>
+              </div>
+            </>
+          )}
         </div>
       );
     }
@@ -782,7 +862,7 @@ export default function PreVitaMVP() {
       <div style={S.header}>
         <div style={S.headerInner}>
           <div style={S.logoRow}>
-            <div style={S.logoMark}>P</div>
+            <img src="/logo.jpg" alt="PreVita" style={{width: 34, height: 34, objectFit: "contain"}} />
             <span style={S.logoText}><span style={{fontWeight:500}}>Pre</span><span style={{fontWeight:700}}>Vita</span></span>
             <span style={S.networkBadge}>Testnet</span>
           </div>
