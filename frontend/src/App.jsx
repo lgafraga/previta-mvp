@@ -22,6 +22,7 @@ const ABI = [
   "function getRecordConsentIds(uint256) view returns (uint256[])",
   "function getGranteeConsentIds(address) view returns (uint256[])",
   "function getStats() view returns (uint256,uint256,uint256,uint256,uint256)",
+  "function nextConsentId() view returns (uint256)",
   "event EHRMinted(uint256 indexed,address indexed,string,string,uint256)",
   "event ConsentGranted(uint256 indexed,uint256 indexed,address indexed,string,uint256,uint256)",
   "event ConsentRevoked(uint256 indexed,uint256 indexed,address indexed,uint256)",
@@ -346,13 +347,18 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
       if (hedera.connected && grantee.startsWith("0x")) {
         const ethers = await getEthers();
         const exp = expiry === "0" ? 0 : Math.floor(Date.now() / 1000) + Number(expiry) * 86400;
+        // Read nextConsentId BEFORE the transaction to know what ID will be assigned
         const tx = await hedera.contract.grantConsent(recId, grantee, exp, scope, { gasLimit: 300000 });
         toast.fire("⏳ Concedendo acesso...");
         await tx.wait();
-        const newConsent = { id: consents.length, recordId: recId, grantee, scope, expiresAt: expiry === "0" ? "Sem expiração" : `${expiry} dias`, active: true };
+        // Get the consent ID that was just created (nextConsentId - 1)
+        const nextId = await hedera.readContract.nextConsentId();
+        const realConsentId = Number(nextId) - 1;
+        console.log("GRANT: realConsentId =", realConsentId);
+        const newConsent = { id: realConsentId, recordId: recId, grantee, scope, expiresAt: expiry === "0" ? "Sem expiração" : `${expiry} dias`, active: true };
         setConsents(prev => [...prev, newConsent]);
-        addAudit({ action: "CONSENT_GRANTED", actor: hedera.account, recordId: recId, detail: `→ ${shortAddr(grantee)} (${scope})`, tx: tx.hash, real: true });
-        toast.fire(`🔓 Acesso concedido! Tx confirmada`);
+        addAudit({ action: "CONSENT_GRANTED", actor: hedera.account, recordId: recId, detail: `→ ${shortAddr(grantee)} (${scope}) [consent #${realConsentId}]`, tx: tx.hash, real: true });
+        toast.fire(`🔓 Acesso concedido! Consent #${realConsentId}`);
       } else {
         await sleep(600);
         const target = grantee || "0x0000...mock";
@@ -366,21 +372,37 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
     }
   };
 
-  const handleRevoke = async (consentIdx) => {
+  const handleRevoke = async (consentId, consentIdx) => {
     try {
       if (hedera.connected) {
-        const tx = await hedera.contract.revokeConsent(consentIdx, { gasLimit: 200000 });
+        // Find the REAL active consent ID from the contract
+        const recordId = consents[consentIdx]?.recordId ?? consents.find(c => c.id === consentId)?.recordId ?? 0;
+        const consentIds = await hedera.contract.getRecordConsentIds(recordId);
+        let realActiveId = null;
+        for (let i = consentIds.length - 1; i >= 0; i--) {
+          const cData = await hedera.contract.consents(Number(consentIds[i]));
+          if (cData[5] === true) { // active === true
+            realActiveId = Number(consentIds[i]);
+            break;
+          }
+        }
+        if (realActiveId === null) {
+          toast.fire("Nenhum consent ativo encontrado no contrato");
+          return;
+        }
+        console.log("REVOKE: using realActiveId =", realActiveId);
+        const tx = await hedera.contract.revokeConsent(realActiveId, { gasLimit: 200000 });
         toast.fire("⏳ Revogando...");
         await tx.wait();
-        addAudit({ action: "CONSENT_REVOKED", actor: hedera.account, recordId: consents[consentIdx]?.recordId, detail: "Acesso revogado", tx: tx.hash, real: true });
+        addAudit({ action: "CONSENT_REVOKED", actor: hedera.account, recordId: recordId, detail: "Acesso revogado", tx: tx.hash, real: true });
         toast.fire("🔒 Acesso revogado na blockchain!");
       } else {
-        addAudit({ action: "CONSENT_REVOKED", actor: "mock", recordId: consents[consentIdx]?.recordId, detail: "Revogado (demo)", tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
+        addAudit({ action: "CONSENT_REVOKED", actor: "mock", recordId: consents[consentIdx]?.recordId, detail: "Revogado (demo)", tx: "0x" + Math.random().toString(16).slice(2, 14), real: false });
         toast.fire("🔒 Acesso revogado (demonstração)");
       }
-      setConsents(prev => prev.map((c, i) => i === consentIdx ? { ...c, active: false } : c));
+      setConsents(prev => prev.map((c) => c.id === consentId ? { ...c, active: false } : c));
     } catch (e) {
-      toast.fire(`❌ ${e.message?.slice(0, 80)}`);
+      toast.fire("❌ " + (e.message || "").slice(0, 80));
     }
   };
 
@@ -449,7 +471,7 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
                   <div style={S.consentPill(c.active)}>{c.active ? "●" : "○"} {shortAddr(c.grantee)}</div>
                   <span style={{ color: C.sub, fontSize: 12 }}>{c.scope} · {c.expiresAt}</span>
                   <span style={{ flex: 1 }} />
-                  {c.active && <button style={S.btnSm(C.coral)} onClick={() => handleRevoke(ci)}>Revogar</button>}
+                  {c.active && <button style={S.btnSm(C.coral)} onClick={() => handleRevoke(c.id, consents.indexOf(c))}>Revogar</button>}
                   {!c.active && <span style={{ fontSize: 11, color: C.muted }}>Revogado</span>}
                 </div>
               ))}
