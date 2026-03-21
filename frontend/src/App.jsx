@@ -43,28 +43,28 @@ const getEthers = async () => {
 //  DESIGN TOKENS — Medical Trust aesthetic
 // ═══════════════════════════════════════════════════════════════════
 const C = {
-  bg: "#F0F4F3",
-  card: "#FFFFFF",
-  cardAlt: "#F7FAF9",
-  dark: "#0D2B1F",
-  text: "#1B3A2D",
-  sub: "#5A7A6A",
-  muted: "#8FA89A",
-  border: "#D4E3DB",
-  borderLight: "#E8F0EC",
-  green: "#00875A",
-  greenLight: "#E3F5ED",
-  greenDark: "#005C3E",
-  teal: "#008B8B",
-  tealLight: "#E0F4F4",
-  purple: "#6847C0",
-  purpleLight: "#EDE7F9",
-  amber: "#B8860B",
-  amberLight: "#FFF4D6",
-  coral: "#C0392B",
-  coralLight: "#FCE8E6",
-  blue: "#1565C0",
-  blueLight: "#E3F0FC",
+  bg: "#0F172A",
+  card: "#1E293B",
+  cardAlt: "#1E293B",
+  dark: "#0F172A",
+  text: "#F1F5F9",
+  sub: "#94A3B8",
+  muted: "#64748B",
+  border: "#334155",
+  borderLight: "#1E293B",
+  green: "#22C55E",
+  greenLight: "#052E16",
+  greenDark: "#4ADE80",
+  teal: "#34D399",
+  tealLight: "#042F2E",
+  purple: "#0A2F5E",
+  purpleLight: "#0A2F5E22",
+  amber: "#F59E0B",
+  amberLight: "#422006",
+  coral: "#EF4444",
+  coralLight: "#450A0A",
+  blue: "#1E40AF",
+  blueLight: "#0A2F5E33",
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +77,7 @@ const fmtDate = (ts) => {
 // ═══════════════════════════════════════════════════════════════════
 //  STYLES
 // ═══════════════════════════════════════════════════════════════════
-const font = `'Instrument Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif`;
+const font = `'Inter', 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif`;
 const mono = `'JetBrains Mono', 'SF Mono', 'Fira Code', monospace`;
 
 const S = {
@@ -86,7 +86,7 @@ const S = {
   
   // Header
   header: {
-    background: C.dark, padding: "0 20px", position: "sticky", top: 0, zIndex: 50,
+    background: "#0A2F5E", padding: "0 20px", position: "sticky", top: 0, zIndex: 50,
   },
   headerInner: {
     maxWidth: 860, margin: "0 auto", display: "flex", alignItems: "center",
@@ -94,7 +94,7 @@ const S = {
   },
   logoRow: { display: "flex", alignItems: "center", gap: 10 },
   logoMark: {
-    width: 32, height: 32, borderRadius: 8, background: C.green,
+    width: 32, height: 32, borderRadius: 8, background: "linear-gradient(135deg, #0A2F5E, #1E40AF)",
     display: "flex", alignItems: "center", justifyContent: "center",
     color: "#fff", fontWeight: 800, fontSize: 15, letterSpacing: -1,
   },
@@ -111,7 +111,7 @@ const S = {
   }),
   networkBadge: {
     fontSize: 10, padding: "3px 8px", borderRadius: 5, fontWeight: 700,
-    background: "rgba(0,135,90,0.2)", color: "#4ADE80", letterSpacing: 0.5,
+    background: "rgba(34,197,94,0.2)", color: "#22C55E", letterSpacing: 0.5,
     textTransform: "uppercase", marginLeft: 8,
   },
 
@@ -171,13 +171,10 @@ const S = {
   // Form elements
   select: {
     padding: "8px 12px", borderRadius: 8, border: `1px solid ${C.border}`,
-    fontSize: 13, background: C.cardAlt, color: C.text, fontFamily: font,
-    fontWeight: 500, outline: "none",
-  },
+    fontSize: 13, background: "#0F172A", color: "#F1F5F9", fontFamily: font, fontWeight: 500, outline: "none", },
   input: {
     padding: "9px 14px", borderRadius: 8, border: `1px solid ${C.border}`,
-    fontSize: 13, background: C.cardAlt, color: C.text, fontFamily: font,
-    width: "100%", boxSizing: "border-box", outline: "none",
+    fontSize: 13, background: "#0F172A", color: "#F1F5F9", fontFamily: font, width: "100%", boxSizing: "border-box", outline: "none",
   },
 
   // Records
@@ -677,7 +674,7 @@ function AuditView({ audit }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <div style={S.section}>HCS Topic — Audit Trail</div>
         <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer"
-          style={{ fontSize: 11, fontFamily: mono, color: C.green, textDecoration: "none" }}>{HCS_TOPIC} ↗</a>
+          style={{ fontSize: 11, fontFamily: mono, color: "#22C55E", textDecoration: "none" }}>{HCS_TOPIC} ↗</a>
       </div>
 
       <div style={S.card}>
@@ -715,7 +712,8 @@ function AuditView({ audit }) {
 // ═══════════════════════════════════════════════════════════════════
 export default function PreVitaMVP() {
   const [tab, setTab] = useState(0);
-  const [records, setRecords] = useState(MOCK_RECORDS);
+  const [showSplash, setShowSplash] = useState(true);
+    const [records, setRecords] = useState(MOCK_RECORDS);
   const [consents, setConsents] = useState([]);
   const [audit, setAudit] = useState([]);
   const toast = useToast();
@@ -748,16 +746,44 @@ export default function PreVitaMVP() {
 
   const tabs = ["Paciente", "Médico", "Pesquisador", "Audit Trail"];
 
-  return (
+  
+    if (showSplash) {
+      return (
+        <div style={{
+          position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh",
+          background: "#0F172A", display: "flex", alignItems: "center", justifyContent: "center",
+          zIndex: 9999, cursor: "pointer",
+        }} onClick={() => setShowSplash(false)}>
+          <video
+            autoPlay muted playsInline
+            onEnded={() => setShowSplash(false)}
+            style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }}
+          >
+            <source src="/Videoabertura.mp4" type="video/mp4" />
+          </video>
+          <div style={{
+            position: "absolute", bottom: 40, color: "#64748B",
+            fontSize: 13, fontFamily: font, letterSpacing: 0.5,
+          }}>
+            Toque para pular
+          </div>
+        </div>
+      );
+    }
+
+    
+    
+
+    return (
     <div style={S.app}>
-      <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
 
       {/* Header */}
       <div style={S.header}>
         <div style={S.headerInner}>
           <div style={S.logoRow}>
             <div style={S.logoMark}>P</div>
-            <span style={S.logoText}>PreVita</span>
+            <span style={S.logoText}><span style={{fontWeight:500}}>Pre</span><span style={{fontWeight:700}}>Vita</span></span>
             <span style={S.networkBadge}>Testnet</span>
           </div>
           <button style={S.walletBtn} onClick={handleConnect} disabled={hedera.loading}>
@@ -770,13 +796,13 @@ export default function PreVitaMVP() {
       <div style={S.inner}>
         {/* Connection status */}
         {!hedera.connected && (
-          <div style={{ background: C.amberLight, border: `1px solid ${C.amber}33`, borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ background: "#422006", border: "1px solid #F59E0B33", borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 16 }}>⚡</span>
             <span><strong>Modo demonstração</strong> — Conecte MetaMask para transações reais na Hedera Testnet</span>
           </div>
         )}
         {hedera.connected && (
-          <div style={{ background: C.greenLight, border: `1px solid ${C.green}33`, borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.greenDark, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ background: "#052E16", border: "1px solid #22C55E33", borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.greenDark, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 16 }}>🔗</span>
             <span><strong>Conectado à Hedera Testnet</strong> — Transações reais no contrato {shortAddr(CONTRACT_ADDRESS)}</span>
           </div>
@@ -799,9 +825,9 @@ export default function PreVitaMVP() {
         <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${C.border}`, textAlign: "center" }}>
           <div style={{ fontSize: 11, color: C.muted }}>PreVita MVP · Open Track · Hedera Hello Future Apex Hackathon 2026</div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
-            <a href={`https://hashscan.io/testnet/contract/${CONTRACT_ADDRESS}`} target="_blank" rel="noopener noreferrer" style={{ color: C.green, textDecoration: "none" }}>Contract ↗</a>
+            <a href={`https://hashscan.io/testnet/contract/${CONTRACT_ADDRESS}`} target="_blank" rel="noopener noreferrer" style={{ color: "#22C55E", textDecoration: "none" }}>Contract ↗</a>
             <span style={{ margin: "0 8px" }}>·</span>
-            <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer" style={{ color: C.green, textDecoration: "none" }}>HCS Topic ↗</a>
+            <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer" style={{ color: "#22C55E", textDecoration: "none" }}>HCS Topic ↗</a>
             <span style={{ margin: "0 8px" }}>·</span>
             <span>HTS + Smart Contracts + HCS</span>
           </div>
