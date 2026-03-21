@@ -231,7 +231,36 @@ const S = {
   divider: { height: 1, background: C.borderLight, margin: "12px 0" },
 };
 
-const ICONS = { lab_result: "🧪", prescription: "💊", imaging: "📷", consultation: "🩺" };
+
+
+const ICONS = {
+  demographics: "👤", family_history: "👨‍👩‍👧", clinical_history: "📋",
+  allergies: "⚠️", medications: "💊", vaccines: "💉",
+  lab_results: "🧪", imaging: "📷", diagnoses: "🔍",
+  procedures: "🔪", clinical_notes: "📝", hospitalization: "🏥",
+  treatment_plan: "📌", sensitive_mental: "🧠", sensitive_genetic: "🧬",
+  advance_directives: "📜", remote_monitoring: "⌚"
+};
+const TYPE_LABELS = {
+  demographics: "Dados de identificação", family_history: "Histórico familiar",
+  clinical_history: "Histórico clínico", allergies: "Alergias e reações adversas",
+  medications: "Medicamentos e prescrições", vaccines: "Histórico vacinal",
+  lab_results: "Exames laboratoriais", imaging: "Exames de imagem e laudos",
+  diagnoses: "Diagnósticos e problemas", procedures: "Procedimentos e cirurgias",
+  clinical_notes: "Notas de evolução clínica", hospitalization: "Relatórios de internação",
+  treatment_plan: "Plano de tratamento", sensitive_mental: "Dados sensíveis",
+  sensitive_genetic: "Dados genéticos", advance_directives: "Diretivas antecipadas",
+  remote_monitoring: "Dispositivos e monitoramento"
+};
+const TYPE_GROUPS = [
+  { label: "Identificação", types: ["demographics", "family_history"] },
+  { label: "Histórico", types: ["clinical_history", "allergies", "medications", "vaccines"] },
+  { label: "Exames", types: ["lab_results", "imaging"] },
+  { label: "Diagnóstico e tratamento", types: ["diagnoses", "procedures", "clinical_notes", "hospitalization", "treatment_plan"] },
+  { label: "Dados sensíveis", types: ["sensitive_mental", "sensitive_genetic"] },
+  { label: "Outros", types: ["advance_directives", "remote_monitoring"] },
+];
+
 
 // ═══════════════════════════════════════════════════════════════════
 //  HOOKS
@@ -291,17 +320,14 @@ function useHedera() {
 // ═══════════════════════════════════════════════════════════════════
 //  MOCK DATA (fallback when wallet not connected)
 // ═══════════════════════════════════════════════════════════════════
-const MOCK_RECORDS = [
-  { id: 0, type: "lab_result", label: "Hemograma completo", date: "2026-03-10", ipfs: "QmX7b...kR9f", active: true },
-  { id: 1, type: "prescription", label: "Prescrição — Losartana 50mg", date: "2026-02-28", ipfs: "QmY3a...pL2m", active: true },
-  { id: 2, type: "imaging", label: "Raio-X torácico AP", date: "2026-01-15", ipfs: "QmZ9c...wN5q", active: true },
-];
+const MOCK_RECORDS = [];
 
 // ═══════════════════════════════════════════════════════════════════
 //  PATIENT VIEW
 // ═══════════════════════════════════════════════════════════════════
 function PatientView({ hedera, records, setRecords, consents, setConsents, audit, addAudit, toast }) {
   const [minting, setMinting] = useState(false);
+  const [mintType, setMintType] = useState("clinical_history");
   const [granting, setGranting] = useState(null);
   const [grantee, setGrantee] = useState("");
   const [scope, setScope] = useState("full");
@@ -314,7 +340,8 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
         const ethers = await getEthers();
         const cid = `QmPreVita${Date.now().toString(36)}`;
         const hash = `sha256:${Date.now().toString(16)}`;
-        const tx = await hedera.contract.mintEHR(cid, hash, "lab_result", { gasLimit: 500000 });
+        const selectedType = mintType || "lab_result";
+        const tx = await hedera.contract.mintEHR(cid, hash, selectedType, { gasLimit: 500000 });
         toast.fire("⏳ Transação enviada — aguardando confirmação...");
         const receipt = await tx.wait();
         const ids = await hedera.readContract.getPatientRecordIds(hedera.account);
@@ -330,7 +357,7 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
         await sleep(1200);
         const newId = records.length;
         setRecords(prev => [...prev, {
-          id: newId, type: "lab_result", label: `Registro #${newId}`,
+          id: newId, type: mintType || "clinical_history", label: `Registro #${newId}`,
           date: fmtDate(Date.now()), ipfs: `Qm${Math.random().toString(36).slice(2, 10)}`, active: true,
         }]);
         addAudit({ action: "EHR_MINTED", actor: "mock", recordId: newId, detail: `Registro #${newId} (mock)`, tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
@@ -426,9 +453,40 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <div style={S.section}>Meus prontuários</div>
-        <button style={S.btn(C.green)} onClick={handleMint} disabled={minting}>
-          {minting ? "⏳ Mintando..." : "＋ Novo registro"}
-        </button>
+        <select style={{...S.select, marginRight: 8, maxWidth: 220}} value={mintType} onChange={e => setMintType(e.target.value)}>
+            <optgroup label="── Identificação ──">
+              <option value="demographics">👤 Dados de identificação</option>
+              <option value="family_history">👨‍👩‍👧 Histórico familiar</option>
+            </optgroup>
+            <optgroup label="── Histórico ──">
+              <option value="clinical_history">📋 Histórico clínico</option>
+              <option value="allergies">⚠️ Alergias e reações</option>
+              <option value="medications">💊 Medicamentos</option>
+              <option value="vaccines">💉 Histórico vacinal</option>
+            </optgroup>
+            <optgroup label="── Exames ──">
+              <option value="lab_results">🧪 Exames laboratoriais</option>
+              <option value="imaging">📷 Exames de imagem</option>
+            </optgroup>
+            <optgroup label="── Diagnóstico ──">
+              <option value="diagnoses">🔍 Diagnósticos</option>
+              <option value="procedures">🔪 Procedimentos</option>
+              <option value="clinical_notes">📝 Notas clínicas</option>
+              <option value="hospitalization">🏥 Internação</option>
+              <option value="treatment_plan">📌 Plano de tratamento</option>
+            </optgroup>
+            <optgroup label="── Dados sensíveis ──">
+              <option value="sensitive_mental">🧠 Saúde mental</option>
+              <option value="sensitive_genetic">🧬 Dados genéticos</option>
+            </optgroup>
+            <optgroup label="── Outros ──">
+              <option value="advance_directives">📜 Diretivas antecipadas</option>
+              <option value="remote_monitoring">⌚ Monitoramento remoto</option>
+            </optgroup>
+          </select>
+          <button style={S.btn(C.green)} onClick={handleMint} disabled={minting}>
+            {minting ? "⏳ Mintando..." : "＋ Novo registro"}
+          </button>
       </div>
 
       {records.map((r) => (
