@@ -43,28 +43,28 @@ const getEthers = async () => {
 //  DESIGN TOKENS — Medical Trust aesthetic
 // ═══════════════════════════════════════════════════════════════════
 const C = {
-  bg: "#0F172A",
-  card: "#1E293B",
-  cardAlt: "#1E293B",
-  dark: "#0F172A",
-  text: "#F1F5F9",
-  sub: "#94A3B8",
-  muted: "#64748B",
-  border: "#334155",
-  borderLight: "#1E293B",
-  green: "#22C55E",
-  greenLight: "#052E16",
-  greenDark: "#4ADE80",
-  teal: "#34D399",
-  tealLight: "#042F2E",
-  purple: "#0A2F5E",
-  purpleLight: "#0A2F5E22",
-  amber: "#F59E0B",
-  amberLight: "#422006",
-  coral: "#EF4444",
-  coralLight: "#450A0A",
-  blue: "#1E40AF",
-  blueLight: "#0A2F5E33",
+  bg: "#F0F4F3",
+  card: "#FFFFFF",
+  cardAlt: "#F7FAF9",
+  dark: "#0D2B1F",
+  text: "#1B3A2D",
+  sub: "#5A7A6A",
+  muted: "#8FA89A",
+  border: "#D4E3DB",
+  borderLight: "#E8F0EC",
+  green: "#00875A",
+  greenLight: "#E3F5ED",
+  greenDark: "#005C3E",
+  teal: "#008B8B",
+  tealLight: "#E0F4F4",
+  purple: "#6847C0",
+  purpleLight: "#EDE7F9",
+  amber: "#B8860B",
+  amberLight: "#FFF4D6",
+  coral: "#C0392B",
+  coralLight: "#FCE8E6",
+  blue: "#1565C0",
+  blueLight: "#E3F0FC",
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,7 +77,7 @@ const fmtDate = (ts) => {
 // ═══════════════════════════════════════════════════════════════════
 //  STYLES
 // ═══════════════════════════════════════════════════════════════════
-const font = `'Inter', 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif`;
+const font = `'Instrument Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif`;
 const mono = `'JetBrains Mono', 'SF Mono', 'Fira Code', monospace`;
 
 const S = {
@@ -86,7 +86,7 @@ const S = {
   
   // Header
   header: {
-    background: "#0A2F5E", padding: "0 20px", position: "sticky", top: 0, zIndex: 50,
+    background: C.dark, padding: "0 20px", position: "sticky", top: 0, zIndex: 50,
   },
   headerInner: {
     maxWidth: 860, margin: "0 auto", display: "flex", alignItems: "center",
@@ -94,7 +94,7 @@ const S = {
   },
   logoRow: { display: "flex", alignItems: "center", gap: 10 },
   logoMark: {
-    width: 32, height: 32, borderRadius: 8, background: "linear-gradient(135deg, #0A2F5E, #1E40AF)",
+    width: 32, height: 32, borderRadius: 8, background: C.green,
     display: "flex", alignItems: "center", justifyContent: "center",
     color: "#fff", fontWeight: 800, fontSize: 15, letterSpacing: -1,
   },
@@ -111,7 +111,7 @@ const S = {
   }),
   networkBadge: {
     fontSize: 10, padding: "3px 8px", borderRadius: 5, fontWeight: 700,
-    background: "rgba(34,197,94,0.2)", color: "#22C55E", letterSpacing: 0.5,
+    background: "rgba(0,135,90,0.2)", color: "#4ADE80", letterSpacing: 0.5,
     textTransform: "uppercase", marginLeft: 8,
   },
 
@@ -171,10 +171,13 @@ const S = {
   // Form elements
   select: {
     padding: "8px 12px", borderRadius: 8, border: `1px solid ${C.border}`,
-    fontSize: 13, background: "#0F172A", color: "#F1F5F9", fontFamily: font, fontWeight: 500, outline: "none", },
+    fontSize: 13, background: C.cardAlt, color: C.text, fontFamily: font,
+    fontWeight: 500, outline: "none",
+  },
   input: {
     padding: "9px 14px", borderRadius: 8, border: `1px solid ${C.border}`,
-    fontSize: 13, background: "#0F172A", color: "#F1F5F9", fontFamily: font, width: "100%", boxSizing: "border-box", outline: "none",
+    fontSize: 13, background: C.cardAlt, color: C.text, fontFamily: font,
+    width: "100%", boxSizing: "border-box", outline: "none",
   },
 
   // Records
@@ -228,36 +231,7 @@ const S = {
   divider: { height: 1, background: C.borderLight, margin: "12px 0" },
 };
 
-
-
-const ICONS = {
-  demographics: "👤", family_history: "👨‍👩‍👧", clinical_history: "📋",
-  allergies: "⚠️", medications: "💊", vaccines: "💉",
-  lab_results: "🧪", imaging: "📷", diagnoses: "🔍",
-  procedures: "🔪", clinical_notes: "📝", hospitalization: "🏥",
-  treatment_plan: "📌", sensitive_mental: "🧠", sensitive_genetic: "🧬",
-  advance_directives: "📜", remote_monitoring: "⌚"
-};
-const TYPE_LABELS = {
-  demographics: "Dados de identificação", family_history: "Histórico familiar",
-  clinical_history: "Histórico clínico", allergies: "Alergias e reações adversas",
-  medications: "Medicamentos e prescrições", vaccines: "Histórico vacinal",
-  lab_results: "Exames laboratoriais", imaging: "Exames de imagem e laudos",
-  diagnoses: "Diagnósticos e problemas", procedures: "Procedimentos e cirurgias",
-  clinical_notes: "Notas de evolução clínica", hospitalization: "Relatórios de internação",
-  treatment_plan: "Plano de tratamento", sensitive_mental: "Dados sensíveis",
-  sensitive_genetic: "Dados genéticos", advance_directives: "Diretivas antecipadas",
-  remote_monitoring: "Dispositivos e monitoramento"
-};
-const TYPE_GROUPS = [
-  { label: "Identificação", types: ["demographics", "family_history"] },
-  { label: "Histórico", types: ["clinical_history", "allergies", "medications", "vaccines"] },
-  { label: "Exames", types: ["lab_results", "imaging"] },
-  { label: "Diagnóstico e tratamento", types: ["diagnoses", "procedures", "clinical_notes", "hospitalization", "treatment_plan"] },
-  { label: "Dados sensíveis", types: ["sensitive_mental", "sensitive_genetic"] },
-  { label: "Outros", types: ["advance_directives", "remote_monitoring"] },
-];
-
+const ICONS = { lab_result: "🧪", prescription: "💊", imaging: "📷", consultation: "🩺" };
 
 // ═══════════════════════════════════════════════════════════════════
 //  HOOKS
@@ -317,14 +291,17 @@ function useHedera() {
 // ═══════════════════════════════════════════════════════════════════
 //  MOCK DATA (fallback when wallet not connected)
 // ═══════════════════════════════════════════════════════════════════
-const MOCK_RECORDS = [];
+const MOCK_RECORDS = [
+  { id: 0, type: "lab_result", label: "Hemograma completo", date: "2026-03-10", ipfs: "QmX7b...kR9f", active: true },
+  { id: 1, type: "prescription", label: "Prescrição — Losartana 50mg", date: "2026-02-28", ipfs: "QmY3a...pL2m", active: true },
+  { id: 2, type: "imaging", label: "Raio-X torácico AP", date: "2026-01-15", ipfs: "QmZ9c...wN5q", active: true },
+];
 
 // ═══════════════════════════════════════════════════════════════════
 //  PATIENT VIEW
 // ═══════════════════════════════════════════════════════════════════
 function PatientView({ hedera, records, setRecords, consents, setConsents, audit, addAudit, toast }) {
   const [minting, setMinting] = useState(false);
-  const [mintType, setMintType] = useState("clinical_history");
   const [granting, setGranting] = useState(null);
   const [grantee, setGrantee] = useState("");
   const [scope, setScope] = useState("full");
@@ -337,8 +314,7 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
         const ethers = await getEthers();
         const cid = `QmPreVita${Date.now().toString(36)}`;
         const hash = `sha256:${Date.now().toString(16)}`;
-        const selectedType = mintType || "lab_result";
-        const tx = await hedera.contract.mintEHR(cid, hash, selectedType, { gasLimit: 500000 });
+        const tx = await hedera.contract.mintEHR(cid, hash, "lab_result", { gasLimit: 500000 });
         toast.fire("⏳ Transação enviada — aguardando confirmação...");
         const receipt = await tx.wait();
         const ids = await hedera.readContract.getPatientRecordIds(hedera.account);
@@ -354,7 +330,7 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
         await sleep(1200);
         const newId = records.length;
         setRecords(prev => [...prev, {
-          id: newId, type: mintType || "clinical_history", label: `Registro #${newId}`,
+          id: newId, type: "lab_result", label: `Registro #${newId}`,
           date: fmtDate(Date.now()), ipfs: `Qm${Math.random().toString(36).slice(2, 10)}`, active: true,
         }]);
         addAudit({ action: "EHR_MINTED", actor: "mock", recordId: newId, detail: `Registro #${newId} (mock)`, tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
@@ -372,13 +348,11 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
         const ethers = await getEthers();
         const exp = expiry === "0" ? 0 : Math.floor(Date.now() / 1000) + Number(expiry) * 86400;
         // Read nextConsentId BEFORE the transaction to know what ID will be assigned
+        const nextId = await hedera.readContract.nextConsentId();
+        const realConsentId = Number(nextId);
         const tx = await hedera.contract.grantConsent(recId, grantee, exp, scope, { gasLimit: 300000 });
         toast.fire("⏳ Concedendo acesso...");
         await tx.wait();
-        // Get the consent ID that was just created (nextConsentId - 1)
-        const nextId = await hedera.readContract.nextConsentId();
-        const realConsentId = Number(nextId) - 1;
-        console.log("GRANT: realConsentId =", realConsentId);
         const newConsent = { id: realConsentId, recordId: recId, grantee, scope, expiresAt: expiry === "0" ? "Sem expiração" : `${expiry} dias`, active: true };
         setConsents(prev => [...prev, newConsent]);
         addAudit({ action: "CONSENT_GRANTED", actor: hedera.account, recordId: recId, detail: `→ ${shortAddr(grantee)} (${scope}) [consent #${realConsentId}]`, tx: tx.hash, real: true });
@@ -399,34 +373,18 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
   const handleRevoke = async (consentId, consentIdx) => {
     try {
       if (hedera.connected) {
-        // Find the REAL active consent ID from the contract
-        const recordId = consents[consentIdx]?.recordId ?? consents.find(c => c.id === consentId)?.recordId ?? 0;
-        const consentIds = await hedera.contract.getRecordConsentIds(recordId);
-        let realActiveId = null;
-        for (let i = consentIds.length - 1; i >= 0; i--) {
-          const cData = await hedera.contract.consents(Number(consentIds[i]));
-          if (cData[5] === true) { // active === true
-            realActiveId = Number(consentIds[i]);
-            break;
-          }
-        }
-        if (realActiveId === null) {
-          toast.fire("Nenhum consent ativo encontrado no contrato");
-          return;
-        }
-        console.log("REVOKE: using realActiveId =", realActiveId);
-        const tx = await hedera.contract.revokeConsent(realActiveId, { gasLimit: 200000 });
+        const tx = await hedera.contract.revokeConsent(consentId, { gasLimit: 200000 });
         toast.fire("⏳ Revogando...");
         await tx.wait();
-        addAudit({ action: "CONSENT_REVOKED", actor: hedera.account, recordId: recordId, detail: "Acesso revogado", tx: tx.hash, real: true });
+        addAudit({ action: "CONSENT_REVOKED", actor: hedera.account, recordId: consents[consentIdx]?.recordId, detail: "Acesso revogado", tx: tx.hash, real: true });
         toast.fire("🔒 Acesso revogado na blockchain!");
       } else {
-        addAudit({ action: "CONSENT_REVOKED", actor: "mock", recordId: consents[consentIdx]?.recordId, detail: "Revogado (demo)", tx: "0x" + Math.random().toString(16).slice(2, 14), real: false });
+        addAudit({ action: "CONSENT_REVOKED", actor: "mock", recordId: consents[consentIdx]?.recordId, detail: "Revogado (demo)", tx: `0x${Math.random().toString(16).slice(2, 14)}`, real: false });
         toast.fire("🔒 Acesso revogado (demonstração)");
       }
       setConsents(prev => prev.map((c) => c.id === consentId ? { ...c, active: false } : c));
     } catch (e) {
-      toast.fire("❌ " + (e.message || "").slice(0, 80));
+      toast.fire(`❌ ${e.message?.slice(0, 80)}`);
     }
   };
 
@@ -450,40 +408,9 @@ function PatientView({ hedera, records, setRecords, consents, setConsents, audit
 
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <div style={S.section}>Meus prontuários</div>
-        <select style={{...S.select, marginRight: 8, maxWidth: 220}} value={mintType} onChange={e => setMintType(e.target.value)}>
-            <optgroup label="── Identificação ──">
-              <option value="demographics">👤 Dados de identificação</option>
-              <option value="family_history">👨‍👩‍👧 Histórico familiar</option>
-            </optgroup>
-            <optgroup label="── Histórico ──">
-              <option value="clinical_history">📋 Histórico clínico</option>
-              <option value="allergies">⚠️ Alergias e reações</option>
-              <option value="medications">💊 Medicamentos</option>
-              <option value="vaccines">💉 Histórico vacinal</option>
-            </optgroup>
-            <optgroup label="── Exames ──">
-              <option value="lab_results">🧪 Exames laboratoriais</option>
-              <option value="imaging">📷 Exames de imagem</option>
-            </optgroup>
-            <optgroup label="── Diagnóstico ──">
-              <option value="diagnoses">🔍 Diagnósticos</option>
-              <option value="procedures">🔪 Procedimentos</option>
-              <option value="clinical_notes">📝 Notas clínicas</option>
-              <option value="hospitalization">🏥 Internação</option>
-              <option value="treatment_plan">📌 Plano de tratamento</option>
-            </optgroup>
-            <optgroup label="── Dados sensíveis ──">
-              <option value="sensitive_mental">🧠 Saúde mental</option>
-              <option value="sensitive_genetic">🧬 Dados genéticos</option>
-            </optgroup>
-            <optgroup label="── Outros ──">
-              <option value="advance_directives">📜 Diretivas antecipadas</option>
-              <option value="remote_monitoring">⌚ Monitoramento remoto</option>
-            </optgroup>
-          </select>
-          <button style={S.btn(C.green)} onClick={handleMint} disabled={minting}>
-            {minting ? "⏳ Mintando..." : "＋ Novo registro"}
-          </button>
+        <button style={S.btn(C.green)} onClick={handleMint} disabled={minting}>
+          {minting ? "⏳ Mintando..." : "＋ Novo registro"}
+        </button>
       </div>
 
       {records.map((r) => (
@@ -674,7 +601,7 @@ function AuditView({ audit }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <div style={S.section}>HCS Topic — Audit Trail</div>
         <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer"
-          style={{ fontSize: 11, fontFamily: mono, color: "#22C55E", textDecoration: "none" }}>{HCS_TOPIC} ↗</a>
+          style={{ fontSize: 11, fontFamily: mono, color: C.green, textDecoration: "none" }}>{HCS_TOPIC} ↗</a>
       </div>
 
       <div style={S.card}>
@@ -712,8 +639,7 @@ function AuditView({ audit }) {
 // ═══════════════════════════════════════════════════════════════════
 export default function PreVitaMVP() {
   const [tab, setTab] = useState(0);
-  const [showVideo, setShowVideo] = useState(true);
-      const [records, setRecords] = useState(MOCK_RECORDS);
+  const [records, setRecords] = useState(MOCK_RECORDS);
   const [consents, setConsents] = useState([]);
   const [audit, setAudit] = useState([]);
   const toast = useToast();
@@ -746,124 +672,16 @@ export default function PreVitaMVP() {
 
   const tabs = ["Paciente", "Médico", "Pesquisador", "Audit Trail"];
 
-  
-    if (!hedera.connected) {
-      return (
-        <div style={{
-          minHeight: "100vh", background: "#0F172A",
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-          fontFamily: font, padding: 20, position: "relative", overflow: "hidden",
-        }}>
-          {/* Phase 1: Video plays first, then fades to landing */}
-          {showVideo ? (
-            <>
-            <video
-              autoPlay muted playsInline
-              onClick={() => setShowVideo(false)}
-              onEnded={() => setShowVideo(false)}
-              style={{ width: "100vw", height: "100vh", objectFit: "contain", background: "#0F172A", cursor: "pointer" }}
-            >
-              <source src="/Videoabertura.mp4" type="video/mp4" />
-            </video>
-            <div onClick={() => setShowVideo(false)} style={{
-              position: "absolute", bottom: 40, left: "50%", transform: "translateX(-50%)",
-              color: "#64748B", fontSize: 13, fontFamily: "'Inter', sans-serif",
-              cursor: "pointer", padding: "8px 20px", borderRadius: 8,
-              background: "rgba(255,255,255,0.05)", letterSpacing: 0.5,
-            }}>
-              Toque para pular
-            </div>
-            </>
-          ) : (
-            <>
-              {/* Background: video looping with transparency */}
-              <video
-                autoPlay muted playsInline loop
-                style={{
-                  position: "absolute", top: 0, left: 0, width: "100%", height: "100%",
-                  objectFit: "cover", opacity: 0.06, pointerEvents: "none",
-                }}
-              >
-                <source src="/Videoabertura.mp4" type="video/mp4" />
-              </video>
-
-              {/* Content */}
-              <div style={{
-                position: "relative", zIndex: 1, textAlign: "center", maxWidth: 500,
-                animation: "fadeIn 1s ease",
-              }}>
-                <style>{"@keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }"}</style>
-                
-                <img src="/logo.jpg" alt="PreVita" style={{
-                  width: 220, height: 220, objectFit: "contain",
-                  marginBottom: 28,
-                  filter: "drop-shadow(0 0 40px rgba(34,197,94,0.2))",
-                }} />
-
-                <p style={{
-                  fontSize: 15, color: "#94A3B8", margin: "0 0 6px", lineHeight: 1.6,
-                  letterSpacing: 0.3,
-                }}>
-                  Prontuário eletrônico tokenizado
-                </p>
-                <p style={{
-                  fontSize: 15, color: "#94A3B8", margin: "0 0 36px", lineHeight: 1.6,
-                  letterSpacing: 0.3,
-                }}>
-                  100% controlado pelo paciente
-                </p>
-
-                <button
-                  onClick={handleConnect}
-                  disabled={hedera.loading}
-                  style={{
-                    padding: "15px 40px", borderRadius: 14, border: "none",
-                    background: "linear-gradient(135deg, #22C55E, #34D399)",
-                    color: "#052E16", fontSize: 16, fontWeight: 700, fontFamily: font,
-                    cursor: "pointer", letterSpacing: -0.3,
-                    boxShadow: "0 4px 30px rgba(34,197,94,0.3)",
-                    transition: "all 0.3s ease",
-                    display: "inline-flex", alignItems: "center", gap: 10,
-                  }}
-                  onMouseOver={e => e.currentTarget.style.transform = "translateY(-2px)"}
-                  onMouseOut={e => e.currentTarget.style.transform = "translateY(0)"}
-                >
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                    <rect x="2" y="6" width="20" height="12" rx="3"/>
-                    <path d="M16 12h.01"/>
-                  </svg>
-                  {hedera.loading ? "Conectando..." : "Conectar Wallet"}
-                </button>
-
-                <div style={{ marginTop: 24, display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
-                  <span style={{ fontSize: 11, color: "#64748B", padding: "4px 12px", borderRadius: 6, background: "#1E293B", border: "1px solid #334155" }}>HTS</span>
-                  <span style={{ fontSize: 11, color: "#64748B", padding: "4px 12px", borderRadius: 6, background: "#1E293B", border: "1px solid #334155" }}>Smart Contracts</span>
-                  <span style={{ fontSize: 11, color: "#64748B", padding: "4px 12px", borderRadius: 6, background: "#1E293B", border: "1px solid #334155" }}>HCS</span>
-                </div>
-
-                <p style={{ fontSize: 11, color: "#475569", marginTop: 28 }}>
-                  Hedera Hello Future Apex Hackathon 2026 — Open Track
-                </p>
-              </div>
-            </>
-          )}
-        </div>
-      );
-    }
-
-    
-    
-
-    return (
+  return (
     <div style={S.app}>
-      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+      <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
 
       {/* Header */}
       <div style={S.header}>
         <div style={S.headerInner}>
           <div style={S.logoRow}>
-            <img src="/logo.jpg" alt="PreVita" style={{width: 34, height: 34, objectFit: "contain"}} />
-            <span style={S.logoText}><span style={{fontWeight:500}}>Pre</span><span style={{fontWeight:700}}>Vita</span></span>
+            <div style={S.logoMark}>P</div>
+            <span style={S.logoText}>PreVita</span>
             <span style={S.networkBadge}>Testnet</span>
           </div>
           <button style={S.walletBtn} onClick={handleConnect} disabled={hedera.loading}>
@@ -876,13 +694,13 @@ export default function PreVitaMVP() {
       <div style={S.inner}>
         {/* Connection status */}
         {!hedera.connected && (
-          <div style={{ background: "#422006", border: "1px solid #F59E0B33", borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ background: C.amberLight, border: `1px solid ${C.amber}33`, borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.amber, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 16 }}>⚡</span>
             <span><strong>Modo demonstração</strong> — Conecte MetaMask para transações reais na Hedera Testnet</span>
           </div>
         )}
         {hedera.connected && (
-          <div style={{ background: "#052E16", border: "1px solid #22C55E33", borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.greenDark, display: "flex", alignItems: "center", gap: 8 }}>
+          <div style={{ background: C.greenLight, border: `1px solid ${C.green}33`, borderRadius: 10, padding: "10px 16px", marginTop: 16, marginBottom: -4, fontSize: 12, color: C.greenDark, display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ fontSize: 16 }}>🔗</span>
             <span><strong>Conectado à Hedera Testnet</strong> — Transações reais no contrato {shortAddr(CONTRACT_ADDRESS)}</span>
           </div>
@@ -905,9 +723,9 @@ export default function PreVitaMVP() {
         <div style={{ marginTop: 32, paddingTop: 16, borderTop: `1px solid ${C.border}`, textAlign: "center" }}>
           <div style={{ fontSize: 11, color: C.muted }}>PreVita MVP · Open Track · Hedera Hello Future Apex Hackathon 2026</div>
           <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>
-            <a href={`https://hashscan.io/testnet/contract/${CONTRACT_ADDRESS}`} target="_blank" rel="noopener noreferrer" style={{ color: "#22C55E", textDecoration: "none" }}>Contract ↗</a>
+            <a href={`https://hashscan.io/testnet/contract/${CONTRACT_ADDRESS}`} target="_blank" rel="noopener noreferrer" style={{ color: C.green, textDecoration: "none" }}>Contract ↗</a>
             <span style={{ margin: "0 8px" }}>·</span>
-            <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer" style={{ color: "#22C55E", textDecoration: "none" }}>HCS Topic ↗</a>
+            <a href={`https://hashscan.io/testnet/topic/${HCS_TOPIC}`} target="_blank" rel="noopener noreferrer" style={{ color: C.green, textDecoration: "none" }}>HCS Topic ↗</a>
             <span style={{ margin: "0 8px" }}>·</span>
             <span>HTS + Smart Contracts + HCS</span>
           </div>

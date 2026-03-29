@@ -8,3 +8,5 @@ typechain-types/
 frontend/dist/
 .DS_Store
 *.log
+*.key
+Logomarcas/
