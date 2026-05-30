@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+
+# Bloquear previews do Vercel para não diluir authority
+User-agent: *
+Disallow: /*.vercel.app$
+
+Sitemap: https://previtasaude.com.br/sitemap.xml

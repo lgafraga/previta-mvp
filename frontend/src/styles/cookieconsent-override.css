@@ -1,0 +1,15 @@
+/* PreVita — Cookie Consent brand override (Direction A) */
+:root {
+  --cc-bg: #ffffff;
+  --cc-primary-color: #0A2F5E;
+  --cc-btn-primary-bg: #0A2F5E;
+  --cc-btn-primary-hover-bg: #133E78;
+  --cc-btn-secondary-bg: #F1F5F9;
+  --cc-btn-secondary-hover-bg: #E2E8F0;
+  --cc-btn-secondary-color: #0A2F5E;
+  --cc-border-radius: 14px;
+  --cc-modal-border-radius: 14px;
+  --cc-font-family: 'Inter', system-ui, sans-serif;
+  --cc-toggle-on-bg: #22C55E;
+  --cc-toggle-off-bg: #CBD5E1;
+}
