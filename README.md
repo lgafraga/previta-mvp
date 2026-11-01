@@ -1,4 +1,20 @@
-# 🏥 PreVita — Patient-Owned Tokenized EHR on Hedera
+# PreVita — protótipo de hackathon (arquivado)
+
+> **Aviso (01/11/2026).** Este repositório é o protótipo que a PreVita Tecnologia em Saúde Ltda. (CNPJ 66.682.737/0001-40) construiu para o Hedera Hello Future Apex Hackathon, em março de 2026. Ele está **arquivado** e serve apenas como registro histórico.
+>
+> Partes deste protótipo foram **descontinuadas e não fazem parte da arquitetura de referência atual da PreVita**:
+>
+> - **NFT por registro de prontuário.** O direito de acesso do paciente passou a ser representado por um token intransferível, sem valor de troca e sem direito a rendimento. Não é ativo financeiro nem valor mobiliário.
+> - **Marketplace de dados com repasse de receita** (função `purchaseData`, divisão 85%/15%). A PreVita não vende dados de saúde e não remunera titulares por dados.
+> - **Metadados de registro na cadeia** (CID e tipo de registro vinculados à carteira do paciente). Na arquitetura atual, nenhum dado pessoal ou clínico vai para a blockchain: só raízes de Merkle de hashes com chave e eventos de consentimento com identificador pseudonimizado, ancorados no Hedera Consensus Service. O conteúdo clínico fica cifrado na instituição que tem a guarda legal, e a eliminação é feita fora da cadeia, com destruição da chave.
+>
+> O código roda apenas no Hedera Testnet, com dados sintéticos. Nenhum dado real de paciente foi usado. A arquitetura de referência atual está em desenvolvimento e descrita em [previtasaude.com.br/prontuario/cvm-249](https://previtasaude.com.br/prontuario/cvm-249) e [previtasaude.com.br/prontuario/tokenizado](https://previtasaude.com.br/prontuario/tokenizado). Contato: contato@previtasaude.com.br.
+
+---
+
+## Conteúdo original do hackathon (março de 2026, mantido como histórico)
+
+### PreVita — Patient-Owned Tokenized EHR on Hedera (hackathon, mar/2026)
 
 > **Hedera Hello Future Apex Hackathon 2026 — Open Track**
 
